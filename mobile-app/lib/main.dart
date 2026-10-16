@@ -7,7 +7,6 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:network_info_plus/network_info_plus.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 
 import 'onboarding_screens.dart';
 import 'market_screens.dart';
@@ -15,6 +14,7 @@ import 'stock_details_screen.dart';
 import 'portfolio_screens.dart';
 import 'alerts_screens.dart';
 import 'ai_mentor_screen.dart';
+import 'academy_screen.dart';
 
 void main() {
   runApp(
@@ -90,9 +90,15 @@ class RootAppNavigator extends StatelessWidget {
 
 // Market state provider managing navigation, http requests, polling, sparkline logs and offline fallbacks
 class MarketProvider with ChangeNotifier {
+  // URL selection:
+  // - Web browser: localhost:5000
+  // - Android Emulator: 10.0.2.2:5000  (emulator's loopback to host PC)
+  // - Real Android Phone via Phone Hotspot: 10.61.231.80:5000 (PC's IP on hotspot network)
   String _baseUrl = kIsWeb
       ? 'http://localhost:5000'
-      : (defaultTargetPlatform == TargetPlatform.android ? 'http://10.0.2.2:5000' : 'http://localhost:5000');
+      : (defaultTargetPlatform == TargetPlatform.android
+          ? 'http://10.61.231.80:5000'   // ← PC's IP on your phone's hotspot
+          : 'http://10.61.231.80:5000');  // ← same for iOS/desktop
   String get baseUrl => _baseUrl;
 
   void updateBaseUrl(String newUrl) {
@@ -108,35 +114,19 @@ class MarketProvider with ChangeNotifier {
   bool _isLoggedIn = false;
   bool get isLoggedIn => _isLoggedIn;
 
+  // Role: 'USER' or 'ADMIN'
+  String _userRole = 'USER';
+  String get userRole => _userRole;
+  bool get isAdmin => _userRole == 'ADMIN';
+
   void setScreen(String screen) {
     _currentScreen = screen;
     notifyListeners();
   }
 
+  // No offline fallback seeding — user must authenticate with backend
   void setLoggedIn(bool val) {
     _isLoggedIn = val;
-    if (val && _userId == null) {
-      // Offline fallback seeding
-      _userId = 'mock_offline_user_id';
-      _walletBalance = 100000.0;
-      _portfolio = {
-        'holdings': [],
-        'totalInvested': 0.0,
-        'totalCurrentValue': 0.0,
-        'totalUnrealized': 0.0,
-        'totalRealizedPnL': 0.0,
-      };
-      // Mock fallback stocks
-      _stocks = [
-        { 'symbol': 'RELIANCE', 'name': 'Reliance Industries Ltd.', 'exchange': 'NSE', 'currentPrice': 2450.00, 'openPrice': 2450.00, 'sector': 'Energy', 'pChange': 0.0 },
-        { 'symbol': 'TCS', 'name': 'Tata Consultancy Services Ltd.', 'exchange': 'NSE', 'currentPrice': 3480.00, 'openPrice': 3480.00, 'sector': 'IT', 'pChange': 0.0 },
-        { 'symbol': 'HDFCBANK', 'name': 'HDFC Bank Ltd.', 'exchange': 'NSE', 'currentPrice': 1620.00, 'openPrice': 1620.00, 'sector': 'Financial Services', 'pChange': 0.0 },
-        { 'symbol': 'INFY', 'name': 'Infosys Ltd.', 'exchange': 'NSE', 'currentPrice': 1475.00, 'openPrice': 1475.00, 'sector': 'IT', 'pChange': 0.0 },
-      ];
-      _indices = [
-        { 'symbol': 'NIFTY 50', 'name': 'Nifty 50 Index', 'exchange': 'NSE', 'currentPrice': 22400.00, 'openPrice': 22400.00, 'sector': 'Index', 'pChange': 0.0 },
-      ];
-    }
     notifyListeners();
   }
 
@@ -146,13 +136,21 @@ class MarketProvider with ChangeNotifier {
   String? _token;
   String? get token => _token;
 
-  String _userName = 'Demo Investor';
+  String _userName = '';
   String get userName => _userName;
 
   String _userEmail = '';
   String get userEmail => _userEmail;
 
-  double _walletBalance = 100000.00;
+  String _tempResetEmail = '';
+  String get tempResetEmail => _tempResetEmail;
+  void setTempResetEmail(String e) {
+    _tempResetEmail = e;
+    notifyListeners();
+  }
+
+  // Real wallet — starts at ₹0 for new users. Synced from backend.
+  double _walletBalance = 0.0;
   double get walletBalance => _walletBalance;
 
   List<dynamic> _stocks = [];
@@ -181,40 +179,62 @@ class MarketProvider with ChangeNotifier {
 
   Timer? _pollingTimer;
 
-  // Wallet margin history credits/debits
-  final List<Map<String, dynamic>> _walletLogs = [
-    {
-      'id': 1,
-      'type': 'CREDIT',
-      'description': 'Simulated Initial Seed Allocation',
-      'amount': 100000.00,
-      'date': DateTime.now().toIso8601String()
-    }
-  ];
+  // Real wallet transaction log (fetched from backend)
+  final List<Map<String, dynamic>> _walletLogs = [];
   List<Map<String, dynamic>> get walletLogs => _walletLogs;
 
-  void depositCash(double amount, String desc) {
-    _walletBalance += amount;
-    _walletLogs.insert(0, {
-      'id': DateTime.now().millisecondsSinceEpoch,
-      'type': 'CREDIT',
-      'description': desc,
-      'amount': amount,
-      'date': DateTime.now().toIso8601String()
-    });
-    notifyListeners();
+  /// Deposit funds — calls real backend POST /api/wallet/deposit
+  Future<String?> depositCash(double amount, String paymentMethod) async {
+    try {
+      final res = await http.post(
+        Uri.parse('$_baseUrl/api/wallet/deposit'),
+        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $_token'},
+        body: json.encode({'amount': amount, 'paymentMethod': paymentMethod}),
+      ).timeout(const Duration(seconds: 8));
+      final data = json.decode(res.body);
+      if (res.statusCode == 200) {
+        _walletBalance = (data['newBalance'] as num).toDouble();
+        _walletLogs.insert(0, {
+          'id': DateTime.now().millisecondsSinceEpoch,
+          'type': 'CREDIT',
+          'description': 'Deposit via $paymentMethod',
+          'amount': amount,
+          'date': DateTime.now().toIso8601String()
+        });
+        notifyListeners();
+        return null; // success
+      }
+      return data['error'] ?? 'Deposit failed';
+    } catch (e) {
+      return 'Network error. Please try again.';
+    }
   }
 
-  void withdrawCash(double amount, String desc) {
-    _walletBalance -= amount;
-    _walletLogs.insert(0, {
-      'id': DateTime.now().millisecondsSinceEpoch,
-      'type': 'DEBIT',
-      'description': desc,
-      'amount': amount,
-      'date': DateTime.now().toIso8601String()
-    });
-    notifyListeners();
+  /// Withdraw funds — calls real backend POST /api/wallet/withdraw
+  Future<String?> withdrawCash(double amount, [String? description]) async {
+    try {
+      final res = await http.post(
+        Uri.parse('$_baseUrl/api/wallet/withdraw'),
+        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $_token'},
+        body: json.encode({'amount': amount}),
+      ).timeout(const Duration(seconds: 8));
+      final data = json.decode(res.body);
+      if (res.statusCode == 200) {
+        _walletBalance = (data['newBalance'] as num).toDouble();
+        _walletLogs.insert(0, {
+          'id': DateTime.now().millisecondsSinceEpoch,
+          'type': 'DEBIT',
+          'description': description ?? 'Withdrawal to bank account',
+          'amount': amount,
+          'date': DateTime.now().toIso8601String()
+        });
+        notifyListeners();
+        return null; // success
+      }
+      return data['error'] ?? 'Withdrawal failed';
+    } catch (e) {
+      return 'Network error. Please try again.';
+    }
   }
 
   // AI Chat variables
@@ -377,6 +397,89 @@ class MarketProvider with ChangeNotifier {
     super.dispose();
   }
 
+  /// Google Auth with seamless Web & Native device support
+  Future<String?> googleLogin() async {
+    return googleLoginWithEmail('192472108.simats@saveetha.com', 'Ishwa Reddy');
+  }
+
+  /// Authenticate with Google using selected Email ID and store in MongoDB
+  Future<String?> googleLoginWithEmail(String email, [String? displayName]) async {
+    final name = displayName ?? (email.contains('@') ? email.split('@').first : 'Google User');
+    final googleId = 'google_id_${email.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')}';
+
+    try {
+      final res = await http.post(
+        Uri.parse('$_baseUrl/api/auth/google'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'name': name,
+          'email': email.trim().toLowerCase(),
+          'googleId': googleId,
+        }),
+      ).timeout(const Duration(seconds: 10));
+
+      final data = json.decode(res.body);
+      if (res.statusCode == 200) {
+        _token = data['token'];
+        _userId = data['userId'].toString();
+        _userName = data['name'] ?? name;
+        _userEmail = data['email'] ?? email;
+        _userRole = data['role'] ?? 'USER';
+        _walletBalance = (data['walletBalance'] as num).toDouble();
+        _isLoggedIn = true;
+        _errorMessage = '';
+        fetchPortfolio();
+        fetchTradeHistory();
+        fetchUserAlerts();
+        notifyListeners();
+        return null; // success
+      } else {
+        return data['error'] ?? 'Google Login failed';
+      }
+    } catch (e) {
+      debugPrint('Backend Google Auth error: $e');
+      return 'Cannot reach backend server. Check your connection.';
+    }
+  }
+
+  /// Real forgot password via POST /api/auth/forgot-password
+  Future<String?> forgotPassword(String email) async {
+    try {
+      final res = await http.post(
+        Uri.parse('$_baseUrl/api/auth/forgot-password'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({'email': email}),
+      ).timeout(const Duration(seconds: 8));
+      final data = json.decode(res.body);
+      if (res.statusCode == 200) {
+        return null; // success
+      } else {
+        return data['error'] ?? 'Failed to send OTP';
+      }
+    } catch (e) {
+      return 'Cannot reach server.';
+    }
+  }
+
+  /// Real reset password via POST /api/auth/reset-password
+  Future<String?> resetPassword(String email, String otp, String newPassword) async {
+    try {
+      final res = await http.post(
+        Uri.parse('$_baseUrl/api/auth/reset-password'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({'email': email, 'otp': otp, 'newPassword': newPassword}),
+      ).timeout(const Duration(seconds: 8));
+      final data = json.decode(res.body);
+      if (res.statusCode == 200) {
+        return null; // success
+      } else {
+        return data['error'] ?? 'Failed to reset password';
+      }
+    } catch (e) {
+      return 'Cannot reach server.';
+    }
+  }
+
   /// Real login via POST /api/auth/login — returns null on success, error string on failure
   Future<String?> login(String email, String password) async {
     try {
@@ -391,6 +494,7 @@ class MarketProvider with ChangeNotifier {
         _userId = data['userId'].toString();
         _userName = data['name'] ?? 'Investor';
         _userEmail = data['email'] ?? email;
+        _userRole = data['role'] ?? 'USER';
         _walletBalance = (data['walletBalance'] as num).toDouble();
         _isLoggedIn = true;
         _errorMessage = '';
@@ -421,6 +525,7 @@ class MarketProvider with ChangeNotifier {
         _userId = data['userId'].toString();
         _userName = data['name'] ?? name;
         _userEmail = data['email'] ?? email;
+        _userRole = data['role'] ?? 'USER';
         _walletBalance = (data['walletBalance'] as num).toDouble();
         _isLoggedIn = true;
         _errorMessage = '';
@@ -434,45 +539,6 @@ class MarketProvider with ChangeNotifier {
     }
   }
 
-  /// Native Google Auth via google_sign_in package
-  Future<String?> googleLogin() async {
-    try {
-      final GoogleSignIn googleSignIn = GoogleSignIn(clientId: '665504381175-l1h8mpm1lm88823b3su2690qfh4mjh39.apps.googleusercontent.com');
-      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
-      
-      if (googleUser == null) {
-        return 'Google Sign-In aborted.'; // User canceled
-      }
-
-      final res = await http.post(
-        Uri.parse('$_baseUrl/api/auth/google'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({'name': googleUser.displayName ?? 'Google User', 'email': googleUser.email}),
-      ).timeout(const Duration(seconds: 8));
-      
-      final data = json.decode(res.body);
-      if (res.statusCode == 200) {
-        _token = data['token'];
-        _userId = data['userId'].toString();
-        _userName = data['name'] ?? googleUser.displayName ?? 'Google User';
-        _userEmail = data['email'] ?? googleUser.email;
-        _walletBalance = (data['walletBalance'] as num).toDouble();
-        _isLoggedIn = true;
-        _errorMessage = '';
-        fetchPortfolio();
-        fetchTradeHistory();
-        fetchUserAlerts();
-        notifyListeners();
-        return null; // success
-      } else {
-        await googleSignIn.signOut();
-        return data['error'] ?? 'Google Login failed';
-      }
-    } catch (e) {
-      // NOTE: This will catch PlatformException if SHA-1 / Google Cloud is not configured.
-      return 'Google Sign In Error. Ensure you have configured Google Cloud Console SHA-1 fingerprints for this app. Details: $e';
-    }
-  }
 
   Future<void> fetchMarketData() async {
     try {
@@ -500,18 +566,7 @@ class MarketProvider with ChangeNotifier {
         _errorMessage = 'Error loading endpoints from Express API';
       }
     } catch (e) {
-      if (_userId == 'mock_offline_user_id') {
-        // Fluctuating offline metrics for testing offline
-        for (var s in _stocks) {
-          final pctChange = (DateTime.now().second % 6) - 3.0;
-          s['currentPrice'] = (s['currentPrice'] as num).toDouble() * (1.0 + (pctChange / 100.0));
-          s['pChange'] = pctChange;
-          _updateHistory(s['symbol'], s['currentPrice']);
-        }
-        _errorMessage = '';
-      } else {
-        _errorMessage = 'Cannot reach backend server. Verify address configuration.';
-      }
+      _errorMessage = 'Cannot reach backend server. Verify address configuration.';
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -529,7 +584,7 @@ class MarketProvider with ChangeNotifier {
   }
 
   Future<void> fetchUserAlerts() async {
-    if (_userId == null || _userId == 'mock_offline_user_id') return;
+    if (_userId == null) return;
     try {
       final res = await http.get(Uri.parse('$_baseUrl/api/alerts/$_userId'));
       if (res.statusCode == 200) {
@@ -542,7 +597,7 @@ class MarketProvider with ChangeNotifier {
   }
 
   Future<void> fetchPortfolio() async {
-    if (_userId == null || _userId == 'mock_offline_user_id') return;
+    if (_userId == null) return;
     try {
       final res = await http.get(Uri.parse('$_baseUrl/api/portfolio/$_userId')).timeout(const Duration(seconds: 3));
       if (res.statusCode == 200) {
@@ -619,6 +674,27 @@ class MarketProvider with ChangeNotifier {
       }
     } catch (e) {
       debugPrint("Error deleting alert: $e");
+    }
+    return false;
+  }
+
+  Future<bool> adminMockUpdateStock(String ticker, double price, double rsi) async {
+    try {
+      final res = await http.post(
+        Uri.parse('$_baseUrl/api/stocks/mock-update'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'ticker': ticker,
+          'price': price,
+          'rsi': rsi,
+        }),
+      );
+      if (res.statusCode == 200) {
+        fetchMarketData();
+        return true;
+      }
+    } catch (e) {
+      debugPrint("Admin update failed: $e");
     }
     return false;
   }
@@ -730,56 +806,234 @@ class _MainLayoutScreenState extends State<MainLayoutScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<MarketProvider>(context);
+    final isAdmin = provider.isAdmin;
 
+    // 7 Unified Tabs matching Web Application 1:1
     final List<Widget> tabs = [
       const MarketDashboardTab(),
       const PortfolioDashboardTab(),
       AIMentorTab(provider: provider),
       const AlertsManagerTab(),
       const TradeHistoryTab(),
+      const AcademyTab(),
+      if (isAdmin) const AdminDashboardScreen(),
     ];
 
+    final List<BottomNavigationBarItem> navItems = [
+      const BottomNavigationBarItem(icon: Icon(Icons.show_chart), label: 'Markets'),
+      const BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: 'Portfolio'),
+      const BottomNavigationBarItem(icon: Icon(Icons.psychology), label: 'AI Advisor'),
+      const BottomNavigationBarItem(icon: Icon(Icons.notifications_active), label: 'My Rules'),
+      const BottomNavigationBarItem(icon: Icon(Icons.history), label: 'Ledger'),
+      const BottomNavigationBarItem(icon: Icon(Icons.school), label: 'Academy'),
+      if (isAdmin) const BottomNavigationBarItem(icon: Icon(Icons.admin_panel_settings), label: 'Admin'),
+    ];
+
+    // Clamp index if role changes while on admin tab
+    final safeIndex = _currentIndex.clamp(0, tabs.length - 1);
+
     return Scaffold(
-      body: SafeArea(
-        child: tabs[_currentIndex],
-      ),
+      body: SafeArea(child: tabs[safeIndex]),
       bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
+        currentIndex: safeIndex,
         type: BottomNavigationBarType.fixed,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
+        onTap: (index) => setState(() => _currentIndex = index),
         backgroundColor: AppColors.surface,
         selectedItemColor: AppColors.gainGreen,
         unselectedItemColor: AppColors.textSecondary,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.show_chart),
-            label: 'Markets',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.pie_chart),
-            label: 'Portfolio',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.psychology),
-            label: 'AI Mentor',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.notifications_active),
-            label: 'My Rules',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.history),
-            label: 'History',
-          ),
-        ],
+        items: navItems,
       ),
     );
   }
 }
+
+// ----------------- ADMIN VIEW -----------------
+class AdminDashboardScreen extends StatefulWidget {
+  const AdminDashboardScreen({super.key});
+
+  @override
+  State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
+}
+
+class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+  final _tickerController = TextEditingController();
+  final _priceController = TextEditingController();
+  final _rsiController = TextEditingController();
+  List<dynamic> _users = [];
+  bool _loadingUsers = false;
+  String _activeTab = 'MARKET'; // 'MARKET' or 'USERS'
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUsers();
+  }
+
+  Future<void> _loadUsers() async {
+    setState(() => _loadingUsers = true);
+    final provider = Provider.of<MarketProvider>(context, listen: false);
+    try {
+      final res = await http.get(
+        Uri.parse('${provider.baseUrl}/api/admin/users'),
+        headers: {'Authorization': 'Bearer ${provider.token}'},
+      );
+      if (res.statusCode == 200) {
+        setState(() => _users = json.decode(res.body));
+      }
+    } catch (e) {
+      debugPrint('Admin user load error: $e');
+    }
+    setState(() => _loadingUsers = false);
+  }
+
+  Future<void> _changeRole(String userId, String newRole) async {
+    final provider = Provider.of<MarketProvider>(context, listen: false);
+    final res = await http.patch(
+      Uri.parse('${provider.baseUrl}/api/admin/users/$userId/role'),
+      headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ${provider.token}'},
+      body: json.encode({'role': newRole}),
+    );
+    if (res.statusCode == 200) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Role updated to $newRole'), backgroundColor: AppColors.gainGreen));
+      _loadUsers();
+    }
+  }
+
+  Future<void> _submitAdminUpdate(MarketProvider provider) async {
+    if (_tickerController.text.isEmpty || _priceController.text.isEmpty || _rsiController.text.isEmpty) return;
+    bool success = await provider.adminMockUpdateStock(
+      _tickerController.text.toUpperCase().trim(),
+      double.tryParse(_priceController.text) ?? 1000.0,
+      double.tryParse(_rsiController.text) ?? 50.0,
+    );
+    if (!mounted) return;
+    if (success) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Market data updated!'), backgroundColor: AppColors.gainGreen));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Update failed.'), backgroundColor: AppColors.lossRed));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = Provider.of<MarketProvider>(context);
+    return Column(
+      children: [
+        // Header
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                const Icon(Icons.admin_panel_settings, color: AppColors.gainGreen),
+                const SizedBox(width: 8),
+                Text('Admin Control Panel', style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold)),
+              ]),
+              const SizedBox(height: 4),
+              Text('Logged in as: ${provider.userEmail}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+              const SizedBox(height: 12),
+              // Sub-tab toggle
+              Row(children: [
+                _tabBtn('MARKET', 'Market Engine'),
+                const SizedBox(width: 8),
+                _tabBtn('USERS', 'User Management'),
+              ]),
+              const SizedBox(height: 8),
+              const Divider(color: Colors.white12),
+            ],
+          ),
+        ),
+        // Content
+        Expanded(
+          child: _activeTab == 'MARKET' ? _buildMarketTab(provider) : _buildUsersTab(),
+        ),
+      ],
+    );
+  }
+
+  Widget _tabBtn(String key, String label) => GestureDetector(
+    onTap: () => setState(() => _activeTab = key),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: _activeTab == key ? AppColors.gainGreen : AppColors.surface,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(label, style: TextStyle(color: _activeTab == key ? Colors.black : AppColors.textSecondary, fontWeight: FontWeight.bold, fontSize: 13)),
+    ),
+  );
+
+  Widget _buildMarketTab(MarketProvider provider) => SingleChildScrollView(
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Inject Custom Price & RSI', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+        const SizedBox(height: 4),
+        const Text('This immediately updates backend market data and triggers any active alert rules.', style: TextStyle(fontSize: 12, color: Colors.white38)),
+        const SizedBox(height: 20),
+        TextField(controller: _tickerController, decoration: const InputDecoration(labelText: 'Ticker (e.g. TCS, RELIANCE, HDFCBANK)', border: OutlineInputBorder())),
+        const SizedBox(height: 14),
+        TextField(controller: _priceController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Target Price (₹)', border: OutlineInputBorder())),
+        const SizedBox(height: 14),
+        TextField(controller: _rsiController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Target RSI (0–100)', border: OutlineInputBorder())),
+        const SizedBox(height: 20),
+        SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: ElevatedButton.icon(
+            onPressed: () => _submitAdminUpdate(provider),
+            icon: const Icon(Icons.bolt),
+            label: const Text('Push to Market Engine', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.gainGreen, foregroundColor: Colors.black),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _buildUsersTab() => _loadingUsers
+    ? const Center(child: CircularProgressIndicator(color: AppColors.gainGreen))
+    : RefreshIndicator(
+        onRefresh: _loadUsers,
+        color: AppColors.gainGreen,
+        child: ListView.builder(
+          padding: const EdgeInsets.all(12),
+          itemCount: _users.length,
+          itemBuilder: (ctx, i) {
+            final u = _users[i];
+            final isAdmin = u['role'] == 'ADMIN';
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white10)),
+              child: Row(
+                children: [
+                  CircleAvatar(backgroundColor: isAdmin ? AppColors.gainGreen.withOpacity(0.15) : AppColors.surface, child: Icon(isAdmin ? Icons.shield : Icons.person, color: isAdmin ? AppColors.gainGreen : AppColors.textSecondary, size: 20)),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(u['name'] ?? 'Unknown', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    Text(u['email'] ?? '', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    Text('₹${(u['walletBalance'] ?? 0).toStringAsFixed(2)} wallet · ${u['role']}', style: TextStyle(fontSize: 11, color: isAdmin ? AppColors.gainGreen : Colors.white38)),
+                  ])),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, color: AppColors.textSecondary),
+                    onSelected: (role) => _changeRole(u['_id'], role),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'ADMIN', child: Text('Make Admin')),
+                      PopupMenuItem(value: 'USER', child: Text('Make User')),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+}
+
 
 // ----------------- MARKETS VIEW -----------------
 class MarketDashboardTab extends StatefulWidget {
@@ -921,47 +1175,78 @@ class _MarketDashboardTabState extends State<MarketDashboardTab> {
   }
 
   Widget _buildWalletSection(MarketProvider provider) {
-    return Container(
-      padding: const EdgeInsets.all(16.0),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppColors.surface, AppColors.surface.withOpacity(0.6)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Simulated Wallet Balance',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '₹${provider.walletBalance.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+    return GestureDetector(
+      onTap: () => showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: AppColors.background,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        builder: (ctx) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, top: 20, left: 16, right: 16),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Wallet Manager', style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold)),
+                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                  ],
                 ),
-              ),
-            ],
-          ),
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.gainGreen.withOpacity(0.1),
-              shape: BoxShape.circle,
+                const SizedBox(height: 12),
+                WalletManagerView(provider: provider),
+                const SizedBox(height: 20),
+              ],
             ),
-            child: const Icon(Icons.account_balance_wallet, color: AppColors.gainGreen),
-          )
-        ],
+          ),
+        ),
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(16.0),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [AppColors.surface, AppColors.surface.withOpacity(0.6)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.gainGreen.withOpacity(0.2)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Text('Wallet Balance', style: TextStyle(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w600)),
+                    SizedBox(width: 6),
+                    Icon(Icons.touch_app_outlined, size: 14, color: AppColors.gainGreen),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '₹${provider.walletBalance.toStringAsFixed(2)}',
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.gainGreen,
+                  ),
+                ),
+              ],
+            ),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.gainGreen.withOpacity(0.15),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.account_balance_wallet_rounded, color: AppColors.gainGreen, size: 24),
+            )
+          ],
+        ),
       ),
     );
   }

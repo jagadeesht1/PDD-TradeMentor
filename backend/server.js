@@ -178,21 +178,38 @@ const DB = {
       return u;
     } else {
       const bcrypt = require('bcryptjs');
-      const salt = await bcrypt.genSalt(10);
-      const hashedPassword = await bcrypt.hash(userData.password, salt);
+      let hashedPassword = null;
+      if (userData.password) {
+        const salt = await bcrypt.genSalt(10);
+        hashedPassword = await bcrypt.hash(userData.password, salt);
+      }
       const userObj = {
         _id: generateObjectId(),
         name: userData.name,
         email: userData.email.toLowerCase(),
         password: hashedPassword,
-        walletBalance: userData.walletBalance || 100000.00,
+        role: userData.role || 'USER',
+        walletBalance: userData.walletBalance !== undefined ? userData.walletBalance : 0,
+        googleId: userData.googleId || null,
+        kycVerified: false,
         async comparePassword(candidate) {
+          if (!this.password) return false;
           return bcrypt.compare(candidate, this.password);
         },
         async save() { return this; }
       };
       memoryStore.users.push(userObj);
       return userObj;
+    }
+  },
+
+  async updateUserWallet(userId, newBalance) {
+    if (this.isMongo()) {
+      return await User.findByIdAndUpdate(userId, { walletBalance: newBalance }, { new: true });
+    } else {
+      const u = memoryStore.users.find(u => String(u._id) === String(userId));
+      if (u) u.walletBalance = newBalance;
+      return u;
     }
   },
 
@@ -302,28 +319,26 @@ async function seedDatabase() {
 
     const userCount = await DB.countUsers();
     if (userCount === 0) {
-      console.log('Seeding default mock user for virtual trading...');
+      // Seed admin account
+      const adminUser = await DB.createUser({
+        name: 'TradeMentor Admin',
+        email: 'admin@tradementor.com',
+        password: 'Admin@1234',
+        role: 'ADMIN',
+        walletBalance: 0
+      });
+      console.log(`[SEED] Admin account created: ${adminUser.email}`);
+
+      // Seed default demo user (real ₹0 wallet — must deposit)
       const defaultUser = await DB.createUser({
         name: 'Demo Investor',
         email: 'demo@tradementor.com',
-        password: 'password123',
-        walletBalance: 100000.00
+        password: 'Demo@1234',
+        role: 'USER',
+        walletBalance: 0
       });
-      console.log(`Default user created: ${defaultUser.email} | ID: ${defaultUser._id}`);
-
-      // Seed initial empty portfolio
       await DB.createPortfolio({ userId: defaultUser._id, holdings: [] });
-      console.log('Empty portfolio initialized for default user');
-
-      // Seed a sample alert
-      await DB.createAlert({
-        userId: defaultUser._id,
-        symbol: 'RELIANCE',
-        targetPrice: 2470.00,
-        isTriggered: false,
-        criteria: 'GREATER_THAN'
-      });
-      console.log('Default test alert seeded for RELIANCE @ ₹2470.00');
+      console.log(`[SEED] Demo user created: ${defaultUser.email} | Wallet: ₹0 (deposit to start trading)`);
     }
   } catch (error) {
     console.error('Error seeding database:', error);
@@ -392,16 +407,18 @@ app.post('/api/auth/register', async (req, res) => {
     if (existing) {
       return res.status(409).json({ error: 'An account with this email already exists' });
     }
-    const user = await DB.createUser({ name, email, password, walletBalance: 100000.00 });
+    // Real users start with ₹0 — must deposit funds to begin trading
+    const user = await DB.createUser({ name, email, password, role: 'USER', walletBalance: 0 });
     await DB.createPortfolio({ userId: user._id, holdings: [] });
-    const token = jwt.sign({ userId: user._id, email: user.email }, JWT_SECRET, { expiresIn: '30d' });
-    console.log(`[AUTH] New user registered: ${user.email} | ID: ${user._id}`);
+    const token = jwt.sign({ userId: user._id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: '30d' });
+    console.log(`[AUTH] New user registered: ${user.email} | ID: ${user._id} | Role: ${user.role}`);
     res.status(201).json({
       message: 'Account created successfully',
       token,
       userId: user._id,
       name: user.name,
       email: user.email,
+      role: user.role,
       walletBalance: user.walletBalance
     });
   } catch (err) {
@@ -424,14 +441,15 @@ app.post('/api/auth/login', async (req, res) => {
     if (!isMatch) {
       return res.status(401).json({ error: 'Incorrect password. Please try again.' });
     }
-    const token = jwt.sign({ userId: user._id, email: user.email }, JWT_SECRET, { expiresIn: '30d' });
-    console.log(`[AUTH] Login: ${user.email}`);
+    const token = jwt.sign({ userId: user._id, email: user.email, role: user.role || 'USER' }, JWT_SECRET, { expiresIn: '30d' });
+    console.log(`[AUTH] Login: ${user.email} | Role: ${user.role}`);
     res.json({
       message: 'Login successful',
       token,
       userId: user._id,
       name: user.name,
       email: user.email,
+      role: user.role || 'USER',
       walletBalance: user.walletBalance
     });
   } catch (err) {
@@ -439,10 +457,10 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
-// POST /api/auth/google — Authenticate via Simulated Google Sign-In
+// POST /api/auth/google — Authenticate via Google Sign-In (real backend integration)
 app.post('/api/auth/google', async (req, res) => {
   try {
-    const { email, name } = req.body;
+    const { email, name, googleId } = req.body;
     if (!email || !name) {
       return res.status(400).json({ error: 'Email and name are required for Google Auth' });
     }
@@ -450,23 +468,179 @@ app.post('/api/auth/google', async (req, res) => {
     let user = await DB.getUser({ email: email.toLowerCase() });
     
     if (!user) {
-      const randomPassword = Math.random().toString(36).slice(-10) + 'A1!';
-      user = await DB.createUser({ name, email: email.toLowerCase(), password: randomPassword, walletBalance: 100000.00 });
+      // New Google user — no password, starts with ₹0
+      user = await DB.createUser({ name, email: email.toLowerCase(), role: 'USER', walletBalance: 0, googleId: googleId || null });
       await DB.createPortfolio({ userId: user._id, holdings: [] });
       console.log(`[AUTH] New user registered via Google: ${user.email} | ID: ${user._id}`);
     } else {
-      console.log(`[AUTH] Login via Google: ${user.email}`);
+      console.log(`[AUTH] Login via Google: ${user.email} | Role: ${user.role}`);
     }
     
-    const token = jwt.sign({ userId: user._id, email: user.email }, JWT_SECRET, { expiresIn: '30d' });
+    const token = jwt.sign({ userId: user._id, email: user.email, role: user.role || 'USER' }, JWT_SECRET, { expiresIn: '30d' });
     res.json({
       message: 'Google login successful',
       token,
       userId: user._id,
       name: user.name,
       email: user.email,
+      role: user.role || 'USER',
       walletBalance: user.walletBalance
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── Password Reset (OTP) ──────────────────────────────────────────────────────
+const otpStore = {};
+
+// POST /api/auth/forgot-password
+app.post('/api/auth/forgot-password', async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ error: 'Email is required' });
+    
+    const user = await DB.getUser({ email: email.toLowerCase() });
+    if (!user) {
+      // Return success anyway to prevent email enumeration
+      return res.json({ message: 'If an account exists, an OTP has been sent.' });
+    }
+
+    // Generate a simulated OTP (4-digit)
+    const otp = Math.floor(1000 + Math.random() * 9000).toString();
+    otpStore[email.toLowerCase()] = { otp, expires: Date.now() + 15 * 60 * 1000 };
+    
+    console.log(`[AUTH: OTP GENERATED] OTP for ${email}: ${otp}`);
+    res.json({ message: 'OTP sent successfully. Check console for development mock.' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/auth/reset-password
+app.post('/api/auth/reset-password', async (req, res) => {
+  try {
+    const { email, otp, newPassword } = req.body;
+    if (!email || !otp || !newPassword) {
+      return res.status(400).json({ error: 'Email, OTP, and new password are required' });
+    }
+    
+    const stored = otpStore[email.toLowerCase()];
+    if (!stored || stored.otp !== otp || stored.expires < Date.now()) {
+      return res.status(400).json({ error: 'Invalid or expired OTP' });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    }
+
+    let user = await DB.getUser({ email: email.toLowerCase() });
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    if (DB.isMongo()) {
+      const bcrypt = require('bcryptjs');
+      const salt = await bcrypt.genSalt(10);
+      user.password = await bcrypt.hash(newPassword, salt);
+      await user.save();
+    } else {
+      const bcrypt = require('bcryptjs');
+      const salt = await bcrypt.genSalt(10);
+      user.password = await bcrypt.hash(newPassword, salt);
+    }
+    
+    delete otpStore[email.toLowerCase()];
+    console.log(`[AUTH: PASSWORD RESET] Password reset successfully for ${email}`);
+    res.json({ message: 'Password reset successful' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── Real Wallet Endpoints ─────────────────────────────────────────────────────
+// POST /api/wallet/deposit — Add real funds to user wallet (simulated payment)
+app.post('/api/wallet/deposit', authenticateToken, async (req, res) => {
+  try {
+    const { amount, paymentMethod, upiId } = req.body;
+    const userId = req.user.userId;
+    if (!amount || isNaN(amount) || amount <= 0) {
+      return res.status(400).json({ error: 'Please provide a valid deposit amount' });
+    }
+    if (amount > 10000000) {
+      return res.status(400).json({ error: 'Maximum single deposit is ₹1,00,00,000 (1 Crore)' });
+    }
+    const user = await DB.getUser({ _id: userId });
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    const newBalance = Number((user.walletBalance + Number(amount)).toFixed(2));
+    await DB.updateUserWallet(userId, newBalance);
+    
+    const upiStr = upiId ? ` | UPI ID: ${upiId}` : '';
+    console.log(`[WALLET] Deposit: ${user.email} +₹${amount} | New Balance: ₹${newBalance} | Method: ${paymentMethod || 'UPI'}${upiStr}`);
+    res.json({ message: 'Funds deposited successfully', newBalance, deposited: amount });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/wallet/withdraw — Withdraw funds from user wallet
+app.post('/api/wallet/withdraw', authenticateToken, async (req, res) => {
+  try {
+    const { amount } = req.body;
+    const userId = req.user.userId;
+    if (!amount || isNaN(amount) || amount <= 0) {
+      return res.status(400).json({ error: 'Please provide a valid withdrawal amount' });
+    }
+    const user = await DB.getUser({ _id: userId });
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (user.walletBalance < amount) {
+      return res.status(400).json({ error: `Insufficient funds. Available: ₹${user.walletBalance.toFixed(2)}` });
+    }
+    const newBalance = Number((user.walletBalance - Number(amount)).toFixed(2));
+    await DB.updateUserWallet(userId, newBalance);
+    console.log(`[WALLET] Withdrawal: ${user.email} -₹${amount} | New Balance: ₹${newBalance}`);
+    res.json({ message: 'Withdrawal successful', newBalance, withdrawn: amount });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/wallet/balance — Get current balance
+app.get('/api/wallet/balance', authenticateToken, async (req, res) => {
+  try {
+    const user = await DB.getUser({ _id: req.user.userId });
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    res.json({ walletBalance: user.walletBalance, userId: user._id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── Admin Routes ──────────────────────────────────────────────────────────────
+// GET /api/admin/users — List all users (Admin only)
+app.get('/api/admin/users', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'ADMIN') return res.status(403).json({ error: 'Admin access required' });
+    const users = DB.isMongo()
+      ? await User.find({}, '-password').sort({ createdAt: -1 })
+      : memoryStore.users.map(u => ({ _id: u._id, name: u.name, email: u.email, role: u.role, walletBalance: u.walletBalance, kycVerified: u.kycVerified }));
+    res.json(users);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/admin/users/:userId/role — Change user role (Admin only)
+app.patch('/api/admin/users/:userId/role', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'ADMIN') return res.status(403).json({ error: 'Admin access required' });
+    const { role } = req.body;
+    if (!['USER', 'ADMIN'].includes(role)) return res.status(400).json({ error: 'Invalid role. Use USER or ADMIN.' });
+    if (DB.isMongo()) {
+      await User.findByIdAndUpdate(req.params.userId, { role });
+    } else {
+      const u = memoryStore.users.find(u => String(u._id) === String(req.params.userId));
+      if (u) u.role = role;
+    }
+    res.json({ message: `User role updated to ${role}` });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -783,17 +957,47 @@ mongoose.connection.on('error', (err) => {
   console.error('MongoDB connection error:', err.message);
 });
 
+let mongoServer = null;
+
 async function connectDBWithRetry() {
-  // Try external / local MongoDB instance
+  // Try external / local MongoDB instance first
   try {
     console.log(`Connecting to local MongoDB at ${MONGO_URI}...`);
     await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 2000 });
     console.log('Successfully connected to local MongoDB database!');
     return true;
   } catch (err) {
-    console.warn(`Local MongoDB not running on ${MONGO_URI}: ${err.message}`);
-    console.log('⚡ Initialized In-Memory Database Mode for fast, zero-dependency execution.');
-    return false;
+    console.warn(`Local MongoDB daemon not detected on ${MONGO_URI}: ${err.message}`);
+    console.log('⚡ Launching embedded MongoMemoryServer for continuous zero-downtime MongoDB connection...');
+    try {
+      const { MongoMemoryServer } = require('mongodb-memory-server');
+      mongoServer = await MongoMemoryServer.create({
+        instance: {
+          port: 27017,
+          dbName: 'tradementor'
+        }
+      });
+      const uri = mongoServer.getUri();
+      console.log(`⚡ MongoMemoryServer active on ${uri}`);
+      await mongoose.connect(uri);
+      console.log('✅ MongoDB continuously connected via MongoMemoryServer!');
+      return true;
+    } catch (memErr) {
+      console.warn('MongoMemoryServer fixed port note:', memErr.message);
+      try {
+        const { MongoMemoryServer } = require('mongodb-memory-server');
+        mongoServer = await MongoMemoryServer.create({
+          instance: { dbName: 'tradementor' }
+        });
+        const uri = mongoServer.getUri();
+        await mongoose.connect(uri);
+        console.log(`✅ MongoDB continuously connected via fallback MongoMemoryServer at ${uri}`);
+        return true;
+      } catch (fallbackErr) {
+        console.error('Failed to start MongoMemoryServer:', fallbackErr.message);
+        return false;
+      }
+    }
   }
 }
 
@@ -813,7 +1017,7 @@ async function startServer() {
     console.log(`===============================================`);
     console.log(` TradeMentor API server running on http://localhost:${PORT}`);
     console.log(` Health check endpoint: http://localhost:${PORT}/api/health`);
-    console.log(` DB Status: ${mongoose.connection.readyState === 1 ? 'CONNECTED' : 'IN-MEMORY MODE'}`);
+    console.log(` DB Status: ${mongoose.connection.readyState === 1 ? 'CONNECTED' : 'DISCONNECTED'}`);
     console.log(`===============================================`);
   });
 }

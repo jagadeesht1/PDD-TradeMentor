@@ -1,115 +1,111 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'main.dart';
 
-// ─── Zone A: Onboarding & Authentication Screens (6 Views) ───
+// ─── Onboarding & Authentication Screens ─────────────────────────────────────
 
-class SplashOnboardingScreen extends StatelessWidget {
+// ══════════════════════════════════════════════════════════════════════════════
+// SPLASH SCREEN
+// ══════════════════════════════════════════════════════════════════════════════
+class SplashOnboardingScreen extends StatefulWidget {
   const SplashOnboardingScreen({super.key});
 
   @override
+  State<SplashOnboardingScreen> createState() => _SplashOnboardingScreenState();
+}
+
+class _SplashOnboardingScreenState extends State<SplashOnboardingScreen>
+    with TickerProviderStateMixin {
+  late AnimationController _pulseController;
+  late AnimationController _fadeController;
+  late Animation<double> _fadeAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this, duration: const Duration(seconds: 2))..repeat(reverse: true);
+    _fadeController = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1200));
+    _fadeAnim = CurvedAnimation(parent: _fadeController, curve: Curves.easeOut);
+    _fadeController.forward();
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    _fadeController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final provider = Provider.of<MarketProvider>(context, listen: false);
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const SizedBox(height: 20),
-              Column(
-                children: [
-                  Container(
-                    width: 100,
-                    height: 100,
+      body: FadeTransition(
+        opacity: _fadeAnim,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28.0),
+            child: Column(
+              children: [
+                const Spacer(flex: 2),
+                // Logo + Brand
+                AnimatedBuilder(
+                  animation: _pulseController,
+                  builder: (_, __) => Container(
+                    width: 110,
+                    height: 110,
                     decoration: BoxDecoration(
-                      color: AppColors.gainGreen.withOpacity(0.1),
                       shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.gainGreen.withOpacity(0.2), width: 2),
+                      gradient: RadialGradient(colors: [
+                        AppColors.gainGreen.withOpacity(0.25 + _pulseController.value * 0.15),
+                        AppColors.gainGreen.withOpacity(0.04),
+                      ]),
+                      border: Border.all(color: AppColors.gainGreen.withOpacity(0.4 + _pulseController.value * 0.2), width: 1.5),
                     ),
-                    child: const Icon(
-                      Icons.insights,
-                      color: AppColors.gainGreen,
-                      size: 56,
-                    ),
+                    child: const Icon(Icons.candlestick_chart_rounded, color: AppColors.gainGreen, size: 52),
                   ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'TradeMentor',
-                    style: GoogleFonts.outfit(
-                      fontSize: 36,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Indian Real-Time Stock Monitoring & Rule-Based AI Trading Assistant',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: AppColors.textSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
-              Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.white.withOpacity(0.04)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.security, color: AppColors.gainGreen, size: 24),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Practice paper trading with zero risk and access AI advisory models offline.',
-                            style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 30),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 54,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        final provider = Provider.of<MarketProvider>(context, listen: false);
-                        provider.setScreen('LOGIN');
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.gainGreen,
-                        foregroundColor: Colors.black,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Get Started',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                          ),
-                          SizedBox(width: 8),
-                          Icon(Icons.arrow_forward),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(height: 28),
+                Text('TradeMentor',
+                  style: GoogleFonts.outfit(fontSize: 38, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.5)),
+                const SizedBox(height: 10),
+                Text('Your AI-Powered Indian\nStock Trading Platform',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(fontSize: 16, color: Colors.white54, height: 1.5)),
+                const SizedBox(height: 40),
+                // Feature pills
+                const Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center,
+                  children: [
+                    _FeaturePill(icon: Icons.bolt, label: 'Live NSE/BSE'),
+                    _FeaturePill(icon: Icons.psychology, label: 'AI Advisor'),
+                    _FeaturePill(icon: Icons.show_chart, label: 'Paper Trading'),
+                    _FeaturePill(icon: Icons.notifications_active, label: 'Smart Alerts'),
+                  ],
+                ),
+                const Spacer(flex: 2),
+                // Buttons
+                _GradientButton(
+                  label: 'Get Started — Sign In',
+                  icon: Icons.arrow_forward_rounded,
+                  onTap: () => provider.setScreen('LOGIN'),
+                ),
+                const SizedBox(height: 14),
+                GestureDetector(
+                  onTap: () => provider.setScreen('REGISTER'),
+                  child: RichText(text: const TextSpan(
+                    text: "Don't have an account? ",
+                    style: TextStyle(color: Colors.white54, fontSize: 14),
+                    children: [TextSpan(text: 'Create one free', style: TextStyle(color: AppColors.gainGreen, fontWeight: FontWeight.bold))],
+                  )),
+                ),
+                const SizedBox(height: 32),
+              ],
+            ),
           ),
         ),
       ),
@@ -117,239 +113,198 @@ class SplashOnboardingScreen extends StatelessWidget {
   }
 }
 
+class _FeaturePill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  const _FeaturePill({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+    decoration: BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Colors.white10),
+    ),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, color: AppColors.gainGreen, size: 14),
+      const SizedBox(width: 6),
+      Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w500)),
+    ]),
+  );
+}
+
+class _GradientButton extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final VoidCallback onTap;
+  const _GradientButton({required this.label, required this.onTap, this.icon});
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    child: Container(
+      width: double.infinity,
+      height: 54,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [AppColors.gainGreen, AppColors.gainGreen.withGreen(180)]),
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [BoxShadow(color: AppColors.gainGreen.withOpacity(0.35), blurRadius: 20, offset: const Offset(0, 8))],
+      ),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Text(label, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 16)),
+        if (icon != null) ...[const SizedBox(width: 8), Icon(icon, color: Colors.black, size: 20)],
+      ]),
+    ),
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// LOGIN SCREEN
+// ══════════════════════════════════════════════════════════════════════════════
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
-
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  bool _isLoading = false;
-  bool _obscurePassword = true;
+  final _emailCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  bool _loading = false;
+  final bool _googleLoading = false;
+  bool _obscure = true;
+  String? _error;
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _handleLogin() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() { _loading = true; _error = null; });
     final provider = Provider.of<MarketProvider>(context, listen: false);
-    final email = _emailController.text.trim();
-    final password = _passwordController.text.trim();
-
-    if (email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter email and password'), backgroundColor: AppColors.lossRed),
-      );
-      return;
-    }
-
-    setState(() => _isLoading = true);
-    final error = await provider.login(email, password);
+    final err = await provider.login(_emailCtrl.text.trim(), _passwordCtrl.text.trim());
     if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    if (error == null) {
+    setState(() => _loading = false);
+    if (err == null) {
       provider.setScreen('RISK_QUIZ');
     } else {
-      if (error.contains('Cannot reach server') || error.contains('Check your backend URL')) {
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: AppColors.surface,
-            title: const Row(
-              children: [
-                Icon(Icons.wifi_off, color: AppColors.lossRed),
-                SizedBox(width: 8),
-                Text('Server Unreachable'),
-              ],
-            ),
-            content: const Text(
-              'TradeMentor could not connect to the backend server.\n\n'
-              'Would you like to run the platform in Offline Demo Mode instead? You will not need any server running.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel', style: TextStyle(color: Colors.white60)),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  provider.setLoggedIn(true);
-                  provider.setScreen('RISK_QUIZ');
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Logged in via Offline Demo Mode (Mock Database)'),
-                      backgroundColor: Colors.blueAccent,
-                    ),
-                  );
-                },
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.gainGreen),
-                child: const Text('Enter Offline Mode', style: TextStyle(color: Colors.black)),
-              ),
-            ],
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error), backgroundColor: AppColors.lossRed),
-        );
-      }
+      setState(() => _error = err);
     }
+  }
+
+  Future<void> _handleGoogleLogin() async {
+    final provider = Provider.of<MarketProvider>(context, listen: false);
+    showGoogleAccountPicker(context, provider, (err) {
+      if (!mounted) return;
+      if (err == null) {
+        provider.setScreen('RISK_QUIZ');
+      } else {
+        setState(() => _error = err);
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final provider = Provider.of<MarketProvider>(context);
-
+    final provider = Provider.of<MarketProvider>(context, listen: false);
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 30.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-                    onPressed: () => provider.setScreen('SPLASH'),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Back
+                GestureDetector(
+                  onTap: () => provider.setScreen('SPLASH'),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white10)),
+                    child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.settings, color: AppColors.textPrimary),
-                    onPressed: () => showServerConfigDialog(context, provider),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Welcome Back',
-                style: GoogleFonts.outfit(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
                 ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Sign in to access real-time NSE stock simulation and rule execution.',
-                style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 36),
-              TextField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Email Address',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.email_outlined),
+                const SizedBox(height: 32),
+                // Header
+                Text('Welcome Back 👋', style: GoogleFonts.outfit(fontSize: 30, fontWeight: FontWeight.w800, color: Colors.white)),
+                const SizedBox(height: 6),
+                const Text('Sign in to continue trading on NSE & BSE', style: TextStyle(color: Colors.white54, fontSize: 14)),
+                const SizedBox(height: 36),
+                // Error Banner
+                if (_error != null) _ErrorBanner(message: _error!),
+                if (_error != null) const SizedBox(height: 16),
+                // Email
+                _AuthField(
+                  controller: _emailCtrl,
+                  label: 'Email Address',
+                  hint: 'you@example.com',
+                  icon: Icons.email_outlined,
+                  keyboardType: TextInputType.emailAddress,
+                  validator: (v) => v == null || !v.contains('@') ? 'Please enter a valid email' : null,
                 ),
-              ),
-              const SizedBox(height: 18),
-              TextField(
-                controller: _passwordController,
-                obscureText: _obscurePassword,
-                decoration: InputDecoration(
-                  labelText: 'Password',
-                  border: const OutlineInputBorder(),
-                  prefixIcon: const Icon(Icons.lock_outline),
+                const SizedBox(height: 16),
+                // Password
+                _AuthField(
+                  controller: _passwordCtrl,
+                  label: 'Password',
+                  hint: '••••••••',
+                  icon: Icons.lock_outline_rounded,
+                  obscure: _obscure,
                   suffixIcon: IconButton(
-                    icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility, color: AppColors.textSecondary),
-                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                    icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Colors.white38, size: 20),
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                  ),
+                  validator: (v) => v == null || v.length < 6 ? 'Password must be at least 6 characters' : null,
+                ),
+                const SizedBox(height: 10),
+                // Forgot Password
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: GestureDetector(
+                    onTap: () => provider.setScreen('FORGOT'),
+                    child: const Text('Forgot Password?', style: TextStyle(color: AppColors.gainGreen, fontSize: 13, fontWeight: FontWeight.w600)),
                   ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => provider.setScreen('FORGOT'),
-                  child: const Text(
-                    'Forgot Password?',
-                    style: TextStyle(color: AppColors.gainGreen),
-                  ),
+                const SizedBox(height: 28),
+                // Sign In Button
+                _GradientButton(
+                  label: _loading ? 'Signing in...' : 'Sign In',
+                  onTap: _loading ? () {} : _handleLogin,
                 ),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : _handleLogin,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.gainGreen,
-                    foregroundColor: Colors.black,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: _isLoading
-                      ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2))
-                      : const Text('Sign In', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: OutlinedButton.icon(
-                  onPressed: _isLoading ? null : () async {
-                    setState(() => _isLoading = true);
-                    final err = await provider.googleLogin();
-                    if (!context.mounted) return;
-                    setState(() => _isLoading = false);
-                    if (err == null) {
-                      provider.setScreen('RISK_QUIZ');
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.lossRed));
-                    }
-                  },
-                  icon: const Icon(Icons.g_mobiledata, color: Colors.white, size: 28),
-                  label: const Text('Continue with Google', style: TextStyle(color: Colors.white, fontSize: 15)),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.white24),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: TextButton.icon(
-                  onPressed: () {
-                    provider.setLoggedIn(true);
-                    provider.setScreen('RISK_QUIZ');
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Logged in via Offline Demo Mode (Mock Database)'),
-                        backgroundColor: Colors.blueAccent,
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.cloud_off, color: AppColors.gainGreen),
-                  label: const Text(
-                    'Use Offline Demo Mode (No Server Required)',
-                    style: TextStyle(color: AppColors.gainGreen, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('Don\'t have an account? ', style: TextStyle(color: AppColors.textSecondary)),
-                  GestureDetector(
+                if (_loading) const Padding(padding: EdgeInsets.only(top: 12), child: Center(child: LinearProgressIndicator(color: AppColors.gainGreen, backgroundColor: Colors.white10))),
+                const SizedBox(height: 24),
+                // Divider
+                const Row(children: [
+                  Expanded(child: Divider(color: Colors.white12)),
+                  Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('OR', style: TextStyle(color: Colors.white30, fontSize: 12))),
+                  Expanded(child: Divider(color: Colors.white12)),
+                ]),
+                const SizedBox(height: 24),
+                // Google Sign In
+                _GoogleSignInButton(onTap: _googleLoading ? null : _handleGoogleLogin, loading: _googleLoading),
+                const SizedBox(height: 32),
+                // Register Link
+                Center(
+                  child: GestureDetector(
                     onTap: () => provider.setScreen('REGISTER'),
-                    child: const Text(
-                      'Register Now',
-                      style: TextStyle(color: AppColors.gainGreen, fontWeight: FontWeight.bold),
-                    ),
+                    child: RichText(text: const TextSpan(
+                      text: "Don't have an account? ",
+                      style: TextStyle(color: Colors.white54, fontSize: 14),
+                      children: [TextSpan(text: 'Create Account', style: TextStyle(color: AppColors.gainGreen, fontWeight: FontWeight.bold))],
+                    )),
                   ),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(height: 24),
+              ],
+            ),
           ),
         ),
       ),
@@ -357,173 +312,136 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
+// ══════════════════════════════════════════════════════════════════════════════
+// REGISTER SCREEN
+// ══════════════════════════════════════════════════════════════════════════════
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
-
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  bool _isLoading = false;
-  bool _obscurePassword = true;
+  final _nameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  bool _loading = false;
+  final bool _googleLoading = false;
+  bool _obscure = true;
+  bool _obscureConfirm = true;
+  String? _error;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose(); _emailCtrl.dispose(); _passwordCtrl.dispose(); _confirmCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _handleRegister() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() { _loading = true; _error = null; });
     final provider = Provider.of<MarketProvider>(context, listen: false);
-    final name = _nameController.text.trim();
-    final email = _emailController.text.trim();
-    final password = _passwordController.text.trim();
-
-    if (name.isEmpty || email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill all fields'), backgroundColor: AppColors.lossRed),
-      );
-      return;
-    }
-    if (password.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password must be at least 6 characters'), backgroundColor: AppColors.lossRed),
-      );
-      return;
-    }
-
-    setState(() => _isLoading = true);
-    final error = await provider.register(name, email, password);
+    final err = await provider.register(_nameCtrl.text.trim(), _emailCtrl.text.trim(), _passwordCtrl.text.trim());
     if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    if (error == null) {
+    setState(() => _loading = false);
+    if (err == null) {
       provider.setScreen('RISK_QUIZ');
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error), backgroundColor: AppColors.lossRed),
-      );
+      setState(() => _error = err);
     }
+  }
+
+  Future<void> _handleGoogleLogin() async {
+    final provider = Provider.of<MarketProvider>(context, listen: false);
+    showGoogleAccountPicker(context, provider, (err) {
+      if (!mounted) return;
+      if (err == null) {
+        provider.setScreen('RISK_QUIZ');
+      } else {
+        setState(() => _error = err);
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final provider = Provider.of<MarketProvider>(context);
-
+    final provider = Provider.of<MarketProvider>(context, listen: false);
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 30.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-                onPressed: () => provider.setScreen('LOGIN'),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Create Account',
-                style: GoogleFonts.outfit(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Join TradeMentor to create custom alert triggers and paper trade.',
-                style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 36),
-              TextField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Full Name',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.person_outline),
-                ),
-              ),
-              const SizedBox(height: 18),
-              TextField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Email Address',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.email_outlined),
-                ),
-              ),
-              const SizedBox(height: 18),
-              TextField(
-                controller: _passwordController,
-                obscureText: _obscurePassword,
-                decoration: InputDecoration(
-                  labelText: 'Password (min. 6 characters)',
-                  border: const OutlineInputBorder(),
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  suffixIcon: IconButton(
-                    icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility, color: AppColors.textSecondary),
-                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                GestureDetector(
+                  onTap: () => provider.setScreen('LOGIN'),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white10)),
+                    child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
                   ),
                 ),
-              ),
-              const SizedBox(height: 30),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : _handleRegister,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.gainGreen,
-                    foregroundColor: Colors.black,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: _isLoading
-                      ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2))
-                      : const Text('Create Account', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 32),
+                Text('Create Account 🚀', style: GoogleFonts.outfit(fontSize: 30, fontWeight: FontWeight.w800, color: Colors.white)),
+                const SizedBox(height: 6),
+                const Text('Start trading NSE & BSE stocks with ₹0 in seconds', style: TextStyle(color: Colors.white54, fontSize: 14)),
+                const SizedBox(height: 32),
+                if (_error != null) _ErrorBanner(message: _error!),
+                if (_error != null) const SizedBox(height: 16),
+                _AuthField(controller: _nameCtrl, label: 'Full Name', hint: 'Arjun Sharma', icon: Icons.person_outline_rounded,
+                  validator: (v) => v == null || v.trim().isEmpty ? 'Please enter your full name' : null),
+                const SizedBox(height: 14),
+                _AuthField(controller: _emailCtrl, label: 'Email Address', hint: 'you@example.com', icon: Icons.email_outlined, keyboardType: TextInputType.emailAddress,
+                  validator: (v) => v == null || !v.contains('@') ? 'Please enter a valid email' : null),
+                const SizedBox(height: 14),
+                _AuthField(controller: _passwordCtrl, label: 'Password', hint: 'Min. 6 characters', icon: Icons.lock_outline_rounded, obscure: _obscure,
+                  suffixIcon: IconButton(icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Colors.white38, size: 20), onPressed: () => setState(() => _obscure = !_obscure)),
+                  validator: (v) => v == null || v.length < 6 ? 'Password must be at least 6 characters' : null),
+                const SizedBox(height: 14),
+                _AuthField(controller: _confirmCtrl, label: 'Confirm Password', hint: '••••••••', icon: Icons.lock_outline_rounded, obscure: _obscureConfirm,
+                  suffixIcon: IconButton(icon: Icon(_obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Colors.white38, size: 20), onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm)),
+                  validator: (v) => v != _passwordCtrl.text ? 'Passwords do not match' : null),
+                const SizedBox(height: 8),
+                // Wallet notice
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: AppColors.gainGreen.withOpacity(0.08), borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.gainGreen.withOpacity(0.2))),
+                  child: const Row(children: [
+                    Icon(Icons.info_outline, color: AppColors.gainGreen, size: 16),
+                    SizedBox(width: 8),
+                    Expanded(child: Text('New accounts start with ₹0 balance. Deposit funds from the Portfolio tab to begin trading.', style: TextStyle(color: Colors.white70, fontSize: 12))),
+                  ]),
                 ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: OutlinedButton.icon(
-                  onPressed: _isLoading ? null : () async {
-                    setState(() => _isLoading = true);
-                    final err = await provider.googleLogin();
-                    if (!context.mounted) return;
-                    setState(() => _isLoading = false);
-                    if (err == null) {
-                      provider.setScreen('RISK_QUIZ');
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.lossRed, duration: const Duration(seconds: 5)));
-                    }
-                  },
-                  icon: const Icon(Icons.g_mobiledata, color: Colors.white, size: 28),
-                  label: const Text('Continue with Google', style: TextStyle(color: Colors.white, fontSize: 15)),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.white24),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 30),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('Already have an account? ', style: TextStyle(color: AppColors.textSecondary)),
-                  GestureDetector(
+                const SizedBox(height: 26),
+                _GradientButton(label: _loading ? 'Creating Account...' : 'Create Account', onTap: _loading ? () {} : _handleRegister),
+                if (_loading) const Padding(padding: EdgeInsets.only(top: 12), child: Center(child: LinearProgressIndicator(color: AppColors.gainGreen, backgroundColor: Colors.white10))),
+                const SizedBox(height: 24),
+                const Row(children: [
+                  Expanded(child: Divider(color: Colors.white12)),
+                  Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('OR', style: TextStyle(color: Colors.white30, fontSize: 12))),
+                  Expanded(child: Divider(color: Colors.white12)),
+                ]),
+                const SizedBox(height: 24),
+                _GoogleSignInButton(onTap: _googleLoading ? null : _handleGoogleLogin, loading: _googleLoading),
+                const SizedBox(height: 32),
+                Center(
+                  child: GestureDetector(
                     onTap: () => provider.setScreen('LOGIN'),
-                    child: const Text(
-                      'Log In',
-                      style: TextStyle(color: AppColors.gainGreen, fontWeight: FontWeight.bold),
-                    ),
+                    child: RichText(text: const TextSpan(
+                      text: 'Already have an account? ',
+                      style: TextStyle(color: Colors.white54, fontSize: 14),
+                      children: [TextSpan(text: 'Sign In', style: TextStyle(color: AppColors.gainGreen, fontWeight: FontWeight.bold))],
+                    )),
                   ),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(height: 24),
+              ],
+            ),
           ),
         ),
       ),
@@ -531,114 +449,222 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 }
 
+// ══════════════════════════════════════════════════════════════════════════════
+// GOOGLE SIGN-IN BUTTON (Perfect UI)
+// ══════════════════════════════════════════════════════════════════════════════
+class _GoogleSignInButton extends StatelessWidget {
+  final VoidCallback? onTap;
+  final bool loading;
+  const _GoogleSignInButton({required this.onTap, this.loading = false});
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    child: Container(
+      width: double.infinity,
+      height: 54,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 10, offset: const Offset(0, 4))],
+      ),
+      child: loading
+        ? const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Color(0xFF4285F4), strokeWidth: 2.5)))
+        : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            // Google G logo built with custom painter
+            SizedBox(width: 22, height: 22, child: CustomPaint(painter: _GoogleGPainter())),
+            const SizedBox(width: 12),
+            const Text('Continue with Google', style: TextStyle(color: Color(0xFF1F1F1F), fontWeight: FontWeight.w600, fontSize: 16, letterSpacing: 0.1)),
+          ]),
+    ),
+  );
+}
+
+// Draws the Google "G" logo accurately using canvas
+class _GoogleGPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final r = size.width / 2;
+    final p = Paint()..style = PaintingStyle.fill;
+
+    // Blue arc
+    p.color = const Color(0xFF4285F4);
+    canvas.drawArc(Rect.fromCircle(center: Offset(cx, cy), radius: r), -math.pi / 6, math.pi * 5 / 6, true, p);
+    // Red arc
+    p.color = const Color(0xFFEA4335);
+    canvas.drawArc(Rect.fromCircle(center: Offset(cx, cy), radius: r), math.pi * 2 / 3, math.pi * 5 / 6, true, p);
+    // Yellow arc
+    p.color = const Color(0xFFFBBC05);
+    canvas.drawArc(Rect.fromCircle(center: Offset(cx, cy), radius: r), math.pi * 3 / 2, math.pi / 2, true, p);
+    // Green arc
+    p.color = const Color(0xFF34A853);
+    canvas.drawArc(Rect.fromCircle(center: Offset(cx, cy), radius: r), math.pi * 11 / 6, math.pi * 2 / 3, true, p);
+    // White center
+    p.color = Colors.white;
+    canvas.drawCircle(Offset(cx, cy), r * 0.62, p);
+    // Blue horizontal bar
+    p.color = const Color(0xFF4285F4);
+    canvas.drawRect(Rect.fromLTWH(cx, cy - r * 0.17, r, r * 0.34), p);
+  }
+
+  @override
+  bool shouldRepaint(_) => false;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// REUSABLE AUTH FORM FIELD
+// ══════════════════════════════════════════════════════════════════════════════
+class _AuthField extends StatelessWidget {
+  final TextEditingController controller;
+  final String label;
+  final String hint;
+  final IconData icon;
+  final bool obscure;
+  final Widget? suffixIcon;
+  final TextInputType? keyboardType;
+  final String? Function(String?)? validator;
+
+  const _AuthField({
+    required this.controller,
+    required this.label,
+    required this.hint,
+    required this.icon,
+    this.obscure = false,
+    this.suffixIcon,
+    this.keyboardType,
+    this.validator,
+  });
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 8),
+      TextFormField(
+        controller: controller,
+        obscureText: obscure,
+        keyboardType: keyboardType,
+        validator: validator,
+        style: const TextStyle(color: Colors.white, fontSize: 15),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: const TextStyle(color: Colors.white24, fontSize: 14),
+          prefixIcon: Icon(icon, color: Colors.white38, size: 20),
+          suffixIcon: suffixIcon,
+          filled: true,
+          fillColor: AppColors.surface,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.white10)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.white12)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.gainGreen, width: 1.5)),
+          errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.lossRed)),
+          focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.lossRed, width: 1.5)),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+        ),
+      ),
+    ],
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// ERROR BANNER
+// ══════════════════════════════════════════════════════════════════════════════
+class _ErrorBanner extends StatelessWidget {
+  final String message;
+  const _ErrorBanner({required this.message});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: AppColors.lossRed.withOpacity(0.1),
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: AppColors.lossRed.withOpacity(0.4)),
+    ),
+    child: Row(children: [
+      const Icon(Icons.error_outline_rounded, color: AppColors.lossRed, size: 18),
+      const SizedBox(width: 10),
+      Expanded(child: Text(message, style: const TextStyle(color: AppColors.lossRed, fontSize: 13))),
+    ]),
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// FORGOT PASSWORD SCREEN
+// ══════════════════════════════════════════════════════════════════════════════
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
-
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  final _emailController = TextEditingController();
-
-  void _handleSendOtp() {
-    final provider = Provider.of<MarketProvider>(context, listen: false);
-    if (_emailController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter your email'), backgroundColor: AppColors.lossRed),
-      );
-      return;
-    }
-    // Simulate OTP
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.mark_email_unread, color: AppColors.gainGreen),
-            SizedBox(width: 8),
-            Text('Simulated SMS/Email'),
-          ],
-        ),
-        content: const Text(
-          'Your simulated password reset verification OTP is: \n\n'
-          '🔑 4821\n\n'
-          'Use this code on the next page to reset password.',
-          style: TextStyle(fontSize: 14),
-        ),
-        actions: [
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              provider.setScreen('RESET');
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.gainGreen),
-            child: const Text('Enter Code', style: TextStyle(color: Colors.black)),
-          ),
-        ],
-      ),
-    );
-  }
+  final _emailCtrl = TextEditingController();
+  bool _sent = false;
 
   @override
   Widget build(BuildContext context) {
-    final provider = Provider.of<MarketProvider>(context);
-
+    final provider = Provider.of<MarketProvider>(context, listen: false);
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 30.0),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              IconButton(
-                icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-                onPressed: () => provider.setScreen('LOGIN'),
+              GestureDetector(
+                onTap: () => provider.setScreen('LOGIN'),
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white10)),
+                  child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
+                ),
               ),
+              const SizedBox(height: 40),
+              const Icon(Icons.lock_reset_rounded, color: AppColors.gainGreen, size: 48),
               const SizedBox(height: 20),
-              Text(
-                'Forgot Password',
-                style: GoogleFonts.outfit(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
+              Text('Forgot Password?', style: GoogleFonts.outfit(fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white)),
               const SizedBox(height: 8),
-              const Text(
-                'Provide your email address to receive a simulated 4-digit verification code.',
-                style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
-              ),
+              const Text('Enter your registered email to receive a password reset OTP.', style: TextStyle(color: Colors.white54, fontSize: 14, height: 1.5)),
               const SizedBox(height: 36),
-              TextField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Email Address',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.email_outlined),
+              if (!_sent) ...[
+                _AuthField(controller: _emailCtrl, label: 'Email Address', hint: 'you@example.com', icon: Icons.email_outlined, keyboardType: TextInputType.emailAddress),
+                const SizedBox(height: 24),
+                _GradientButton(label: _sent ? 'Sending...' : 'Send OTP Code', icon: Icons.send_rounded, onTap: () async {
+                  if (_emailCtrl.text.contains('@') && !_sent) {
+                    setState(() => _sent = true);
+                    final err = await provider.forgotPassword(_emailCtrl.text.trim());
+                    if (!context.mounted) return;
+                    if (err == null) {
+                      provider.setTempResetEmail(_emailCtrl.text.trim());
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('OTP Sent!'), backgroundColor: AppColors.gainGreen));
+                      provider.setScreen('RESET');
+                    } else {
+                      setState(() => _sent = false);
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.lossRed));
+                    }
+                  }
+                }),
+              ] else ...[
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(color: AppColors.gainGreen.withOpacity(0.08), borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.gainGreen.withOpacity(0.3))),
+                  child: Column(children: [
+                    const Icon(Icons.mark_email_read_rounded, color: AppColors.gainGreen, size: 40),
+                    const SizedBox(height: 12),
+                    Text('OTP Sent!', style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white)),
+                    const SizedBox(height: 6),
+                    Text('We sent a 4-digit code to ${_emailCtrl.text}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 13)),
+                    const SizedBox(height: 4),
+                    const Text('(Check terminal for mock OTP)', style: TextStyle(color: AppColors.gainGreen, fontWeight: FontWeight.bold, fontSize: 13)),
+                  ]),
                 ),
-              ),
-              const SizedBox(height: 30),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: _handleSendOtp,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.gainGreen,
-                    foregroundColor: Colors.black,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: const Text(
-                    'Send OTP Verification',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
+                const SizedBox(height: 24),
+                _GradientButton(label: 'Enter OTP Code', icon: Icons.key_rounded, onTap: () => provider.setScreen('RESET')),
+              ],
             ],
           ),
         ),
@@ -647,107 +673,63 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 }
 
+// ══════════════════════════════════════════════════════════════════════════════
+// RESET PASSWORD SCREEN
+// ══════════════════════════════════════════════════════════════════════════════
 class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({super.key});
-
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
 }
 
 class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
-  final _otpController = TextEditingController();
-  final _passwordController = TextEditingController();
-
-  void _handleReset() {
-    final provider = Provider.of<MarketProvider>(context, listen: false);
-    if (_otpController.text.trim() != '4821') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Invalid OTP code. Try "4821".'), backgroundColor: AppColors.lossRed),
-      );
-      return;
-    }
-    if (_passwordController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a new password'), backgroundColor: AppColors.lossRed),
-      );
-      return;
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Password updated successfully!'), backgroundColor: AppColors.gainGreen),
-    );
-    provider.setScreen('LOGIN');
-  }
+  final _otpCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+  bool _obscure = true;
 
   @override
   Widget build(BuildContext context) {
+    final provider = Provider.of<MarketProvider>(context, listen: false);
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 30.0),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              IconButton(
-                icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-                onPressed: () {
-                  final provider = Provider.of<MarketProvider>(context, listen: false);
-                  provider.setScreen('FORGOT');
-                },
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Reset Password',
-                style: GoogleFonts.outfit(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+              GestureDetector(
+                onTap: () => provider.setScreen('FORGOT'),
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white10)),
+                  child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
                 ),
               ),
+              const SizedBox(height: 40),
+              Text('Reset Password', style: GoogleFonts.outfit(fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white)),
               const SizedBox(height: 8),
-              const Text(
-                'Enter the 4-digit code (4821) and your new credentials to update password.',
-                style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
-              ),
+              const Text('Enter the OTP and your new password.', style: TextStyle(color: Colors.white54, fontSize: 14)),
               const SizedBox(height: 36),
-              TextField(
-                controller: _otpController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Verification OTP (4-digit)',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.key),
-                ),
-              ),
-              const SizedBox(height: 18),
-              TextField(
-                controller: _passwordController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'New Password',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.lock_outline),
-                ),
-              ),
-              const SizedBox(height: 30),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: _handleReset,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.gainGreen,
-                    foregroundColor: Colors.black,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: const Text(
-                    'Confirm Reset Password',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
+              _AuthField(controller: _otpCtrl, label: 'Verification OTP', hint: 'Enter 4-digit code', icon: Icons.key_rounded, keyboardType: TextInputType.number),
+              const SizedBox(height: 16),
+              _AuthField(controller: _passwordCtrl, label: 'New Password', hint: 'Min. 6 characters', icon: Icons.lock_outline_rounded, obscure: _obscure,
+                suffixIcon: IconButton(icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Colors.white38, size: 20), onPressed: () => setState(() => _obscure = !_obscure))),
+              const SizedBox(height: 32),
+              _GradientButton(label: 'Confirm Reset', icon: Icons.check_circle_outline_rounded, onTap: () async {
+                if (_otpCtrl.text.isNotEmpty && _passwordCtrl.text.length >= 6) {
+                  final err = await provider.resetPassword(provider.tempResetEmail, _otpCtrl.text.trim(), _passwordCtrl.text);
+                  if (!context.mounted) return;
+                  if (err == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password reset successful!'), backgroundColor: AppColors.gainGreen));
+                    provider.setScreen('LOGIN');
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.lossRed));
+                  }
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Invalid OTP or password too short.'), backgroundColor: AppColors.lossRed));
+                }
+              }),
             ],
           ),
         ),
@@ -756,158 +738,88 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   }
 }
 
+// ══════════════════════════════════════════════════════════════════════════════
+// RISK QUIZ SCREEN (Post-login onboarding)
+// ══════════════════════════════════════════════════════════════════════════════
 class RiskQuizScreen extends StatefulWidget {
   const RiskQuizScreen({super.key});
-
   @override
   State<RiskQuizScreen> createState() => _RiskQuizScreenState();
 }
 
 class _RiskQuizScreenState extends State<RiskQuizScreen> {
-  int _q1Selected = -1; // 0, 1, 2
-  int _q2Selected = -1; // 0, 1, 2
-  int _q3Selected = -1; // 0, 1, 2
+  int _q1 = -1, _q2 = -1, _q3 = -1;
 
-  final List<String> _q1Options = [
-    'Preserve Capital & Earn Fixed Returns',
-    'Balance Capital Growth with Income Stability',
-    'Maximize Long-Term Gains Aggressively'
-  ];
-
-  final List<String> _q2Options = [
-    'Panic and liquidate all simulated holdings immediately',
-    'Hold positions and wait for recovery',
-    'View it as a discount and buy the dip'
-  ];
-
-  final List<String> _q3Options = [
-    'Short term (< 1 Year)',
-    'Medium term (1-5 Years)',
-    'Long term (5+ Years)'
-  ];
-
-  void _calculateRiskAndFinish() {
-    if (_q1Selected == -1 || _q2Selected == -1 || _q3Selected == -1) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please answer all 3 questions to evaluate your profile'), backgroundColor: AppColors.lossRed),
-      );
-      return;
-    }
-
-    // Simple heuristic calculation
-    final score = _q1Selected + _q2Selected + _q3Selected;
-    String profile = 'moderate';
-    if (score <= 2) {
-      profile = 'low'; // Conservative
-    } else if (score >= 5) {
-      profile = 'high'; // Aggressive
-    }
-
-    final provider = Provider.of<MarketProvider>(context, listen: false);
-    provider.setRiskProfile(profile);
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.psychology, color: AppColors.gainGreen),
-            SizedBox(width: 8),
-            Text('Quiz Completed!'),
-          ],
-        ),
-        content: Text(
-          'TradeMentor AI has calculated your risk profile:\n\n'
-          '📊 **${profile.toUpperCase()} RISK TOLERANCE**\n\n'
-          'The AI Trading Assistant will default its stock allocation models and technical scanner suggestions based on this profile.',
-          style: const TextStyle(fontSize: 14),
-        ),
-        actions: [
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              provider.setScreen('DASHBOARD');
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.gainGreen),
-            child: const Text('Enter Platform', style: TextStyle(color: Colors.black)),
-          ),
-        ],
-      ),
-    );
-  }
+  final List<String> _q1Options = ['Preserve Capital & Fixed Returns', 'Balance Growth with Stability', 'Maximize Long-Term Gains Aggressively'];
+  final List<String> _q2Options = ['Sell everything immediately', 'Hold and wait for recovery', 'Buy more at lower prices'];
+  final List<String> _q3Options = ['Short term (< 1 year)', 'Medium term (1–5 years)', 'Long term (5+ years)'];
 
   @override
   Widget build(BuildContext context) {
+    final provider = Provider.of<MarketProvider>(context);
+    final allAnswered = _q1 >= 0 && _q2 >= 0 && _q3 >= 0;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'AI Onboarding Quiz',
-                style: GoogleFonts.outfit(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+              // Header
+              Row(children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: AppColors.gainGreen.withOpacity(0.15), shape: BoxShape.circle),
+                  child: const Icon(Icons.psychology_rounded, color: AppColors.gainGreen, size: 24),
                 ),
+                const SizedBox(width: 14),
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Risk Profile', style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.bold)),
+                  const Text('Help us personalize your experience', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                ]),
+              ]),
+              const SizedBox(height: 8),
+              // Progress indicator
+              LinearProgressIndicator(
+                value: ((_q1 >= 0 ? 1 : 0) + (_q2 >= 0 ? 1 : 0) + (_q3 >= 0 ? 1 : 0)) / 3.0,
+                color: AppColors.gainGreen,
+                backgroundColor: Colors.white10,
+                borderRadius: BorderRadius.circular(4),
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'Answer these 3 simple questions so TradeMentor AI can optimize your risk model.',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 20),
-              Expanded(
-                child: ListView(
-                  children: [
-                    _buildQuestionCard(
-                      number: 'Q1',
-                      title: 'What is your primary investment goal?',
-                      options: _q1Options,
-                      selectedIndex: _q1Selected,
-                      onSelect: (val) => setState(() => _q1Selected = val),
-                    ),
-                    const SizedBox(height: 18),
-                    _buildQuestionCard(
-                      number: 'Q2',
-                      title: 'How do you react if your portfolio drops by 15%?',
-                      options: _q2Options,
-                      selectedIndex: _q2Selected,
-                      onSelect: (val) => setState(() => _q2Selected = val),
-                    ),
-                    const SizedBox(height: 18),
-                    _buildQuestionCard(
-                      number: 'Q3',
-                      title: 'What is your planned investment horizon?',
-                      options: _q3Options,
-                      selectedIndex: _q3Selected,
-                      onSelect: (val) => setState(() => _q3Selected = val),
-                    ),
-                  ],
+              const SizedBox(height: 28),
+              _buildQuestion('1. What is your primary investment goal?', _q1Options, _q1, (v) => setState(() => _q1 = v)),
+              const SizedBox(height: 24),
+              _buildQuestion('2. If your portfolio dropped 20%, you would...', _q2Options, _q2, (v) => setState(() => _q2 = v)),
+              const SizedBox(height: 24),
+              _buildQuestion('3. Your investment time horizon is...', _q3Options, _q3, (v) => setState(() => _q3 = v)),
+              const SizedBox(height: 36),
+              if (allAnswered) ...[
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(color: AppColors.gainGreen.withOpacity(0.08), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.gainGreen.withOpacity(0.25))),
+                  child: Row(children: [
+                    const Icon(Icons.check_circle_rounded, color: AppColors.gainGreen),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Your Profile: ${_getRiskLabel()}', style: const TextStyle(color: AppColors.gainGreen, fontWeight: FontWeight.bold, fontSize: 15)),
+                      Text(_getRiskDesc(), style: const TextStyle(color: Colors.white54, fontSize: 12, height: 1.4)),
+                    ])),
+                  ]),
                 ),
+                const SizedBox(height: 20),
+              ],
+              _GradientButton(
+                label: allAnswered ? 'Enter TradeMentor →' : 'Answer all questions to continue',
+                onTap: allAnswered ? () {
+                  provider.setRiskProfile(_getRiskProfile());
+                  provider.setScreen('DASHBOARD');
+                } : () {},
               ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: _calculateRiskAndFinish,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.gainGreen,
-                    foregroundColor: Colors.black,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: const Text(
-                    'Analyze My Risk Profile',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
+              if (!allAnswered) const SizedBox(height: 8),
+              if (!allAnswered) const Center(child: Text('Answer all 3 questions to unlock the dashboard', style: TextStyle(color: Colors.white30, fontSize: 12))),
+              const SizedBox(height: 24),
             ],
           ),
         ),
@@ -915,103 +827,283 @@ class _RiskQuizScreenState extends State<RiskQuizScreen> {
     );
   }
 
-  Widget _buildQuestionCard({
-    required String number,
-    required String title,
-    required List<String> options,
-    required int selectedIndex,
-    required Function(int) onSelect,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withOpacity(0.04)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.gainGreen.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  number,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.gainGreen,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-              ),
-            ],
+  String _getRiskProfile() {
+    final score = _q1 + _q2 + _q3;
+    if (score <= 2) return 'conservative';
+    if (score <= 4) return 'moderate';
+    return 'aggressive';
+  }
+
+  String _getRiskLabel() {
+    switch (_getRiskProfile()) {
+      case 'conservative': return 'Conservative Investor';
+      case 'moderate': return 'Moderate Investor';
+      default: return 'Aggressive Investor';
+    }
+  }
+
+  String _getRiskDesc() {
+    switch (_getRiskProfile()) {
+      case 'conservative': return 'Focus on capital preservation with stable, low-risk instruments.';
+      case 'moderate': return 'Balanced mix of growth and stability with diversified holdings.';
+      default: return 'High-growth focus with comfort managing significant market volatility.';
+    }
+  }
+
+  Widget _buildQuestion(String question, List<String> options, int selected, Function(int) onSelect) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(question, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600, height: 1.4)),
+      const SizedBox(height: 12),
+      ...List.generate(options.length, (i) => GestureDetector(
+        onTap: () => onSelect(i),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: selected == i ? AppColors.gainGreen.withOpacity(0.12) : AppColors.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: selected == i ? AppColors.gainGreen : Colors.white12, width: selected == i ? 1.5 : 1),
           ),
-          const SizedBox(height: 14),
-          Column(
-            children: List.generate(
-              options.length,
-              (index) => Padding(
-                padding: const EdgeInsets.only(bottom: 8.0),
-                child: InkWell(
-                  onTap: () => onSelect(index),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: selectedIndex == index
-                            ? AppColors.gainGreen
-                            : Colors.white.withOpacity(0.08),
-                      ),
-                      color: selectedIndex == index
-                          ? AppColors.gainGreen.withOpacity(0.05)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
+          child: Row(children: [
+            Icon(selected == i ? Icons.radio_button_checked : Icons.radio_button_off, color: selected == i ? AppColors.gainGreen : Colors.white38, size: 18),
+            const SizedBox(width: 12),
+            Expanded(child: Text(options[i], style: TextStyle(color: selected == i ? AppColors.gainGreen : Colors.white70, fontSize: 13, fontWeight: selected == i ? FontWeight.w600 : FontWeight.normal))),
+          ]),
+        ),
+      )),
+    ],
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// showServerConfigDialog  (settings button on login screen)
+// ══════════════════════════════════════════════════════════════════════════════
+void showServerConfigDialog(BuildContext context, MarketProvider provider) {
+  final ctrl = TextEditingController(text: provider.baseUrl);
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: const Text('Server Configuration', style: TextStyle(fontWeight: FontWeight.bold)),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Enter your backend URL (default: http://10.0.2.2:5000 for Android emulator)', style: TextStyle(color: Colors.white54, fontSize: 13)),
+        const SizedBox(height: 14),
+        TextField(controller: ctrl, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Backend URL', border: OutlineInputBorder(), prefixIcon: Icon(Icons.link))),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel', style: TextStyle(color: Colors.white54))),
+        ElevatedButton(
+          onPressed: () { provider.updateBaseUrl(ctrl.text.trim()); Navigator.pop(ctx); },
+          style: ElevatedButton.styleFrom(backgroundColor: AppColors.gainGreen, foregroundColor: Colors.black),
+          child: const Text('Save & Reconnect', style: TextStyle(fontWeight: FontWeight.bold)),
+        ),
+      ],
+    ),
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// GOOGLE ACCOUNT SELECTOR MODAL
+// ══════════════════════════════════════════════════════════════════════════════
+void showGoogleAccountPicker(
+  BuildContext context,
+  MarketProvider provider,
+  Function(String? error) onComplete,
+) {
+  final emailCtrl = TextEditingController(text: '192472108.simats@saveetha.com');
+  final nameCtrl = TextEditingController(text: 'Ishwa Reddy');
+  String selectedEmail = '192472108.simats@saveetha.com';
+  String selectedName = 'Ishwa Reddy';
+  bool isCustom = false;
+
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: const Color(0xFF141F32),
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (ctx) {
+      return StatefulBuilder(
+        builder: (modalCtx, setModalState) {
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 24,
+              right: 24,
+              top: 24,
+              bottom: MediaQuery.of(modalCtx).viewInsets.bottom + 24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    SizedBox(width: 24, height: 24, child: CustomPaint(painter: _GoogleGPainter())),
+                    const SizedBox(width: 12),
+                    Text('Choose a Google Account',
+                      style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(Icons.close, color: Colors.white54, size: 20),
+                      onPressed: () => Navigator.pop(modalCtx),
                     ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          selectedIndex == index
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_off,
-                          color: selectedIndex == index
-                              ? AppColors.gainGreen
-                              : AppColors.textSecondary,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            options[index],
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: selectedIndex == index
-                                  ? AppColors.textPrimary
-                                  : AppColors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
+                  ],
+                ),
+                const SizedBox(height: 4),
+                const Text('Select an account or enter your Google email to sign in to TradeMentor',
+                  style: TextStyle(color: Colors.white54, fontSize: 13)),
+                const SizedBox(height: 20),
+                
+                // Account 1: Ishwa Reddy
+                _GoogleAccountTile(
+                  name: 'Ishwa Reddy',
+                  email: '192472108.simats@saveetha.com',
+                  isSelected: !isCustom && selectedEmail == '192472108.simats@saveetha.com',
+                  onTap: () {
+                    setModalState(() {
+                      isCustom = false;
+                      selectedEmail = '192472108.simats@saveetha.com';
+                      selectedName = 'Ishwa Reddy';
+                    });
+                  },
+                ),
+                const SizedBox(height: 10),
+
+                // Account 2: Demo Investor
+                _GoogleAccountTile(
+                  name: 'Demo Investor',
+                  email: 'demo@tradementor.com',
+                  isSelected: !isCustom && selectedEmail == 'demo@tradementor.com',
+                  onTap: () {
+                    setModalState(() {
+                      isCustom = false;
+                      selectedEmail = 'demo@tradementor.com';
+                      selectedName = 'Demo Investor';
+                    });
+                  },
+                ),
+                const SizedBox(height: 10),
+
+                // Account 3: Use custom email
+                _GoogleAccountTile(
+                  name: 'Use another Google Email',
+                  email: 'Enter custom email ID...',
+                  isSelected: isCustom,
+                  icon: Icons.person_add_alt_1_rounded,
+                  onTap: () {
+                    setModalState(() {
+                      isCustom = true;
+                    });
+                  },
+                ),
+
+                if (isCustom) ...[
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: emailCtrl,
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    decoration: InputDecoration(
+                      labelText: 'Google Email Address',
+                      labelStyle: const TextStyle(color: AppColors.gainGreen),
+                      hintText: 'e.g. your.email@gmail.com',
+                      hintStyle: const TextStyle(color: Colors.white24),
+                      prefixIcon: const Icon(Icons.email_outlined, color: Colors.white54),
+                      filled: true,
+                      fillColor: const Color(0xFF0B121E),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.white24)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.gainGreen)),
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 24),
+                
+                GestureDetector(
+                  onTap: () async {
+                    Navigator.pop(modalCtx);
+                    final finalEmail = isCustom ? emailCtrl.text.trim() : selectedEmail;
+                    final finalName = isCustom ? (nameCtrl.text.isNotEmpty ? nameCtrl.text.trim() : emailCtrl.text.split('@').first) : selectedName;
+                    if (finalEmail.isEmpty || !finalEmail.contains('@')) {
+                      onComplete('Please enter a valid Google email address');
+                      return;
+                    }
+                    final err = await provider.googleLoginWithEmail(finalEmail, finalName);
+                    onComplete(err);
+                  },
+                  child: Container(
+                    width: double.infinity,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: AppColors.gainGreen,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Center(
+                      child: Text('Sign In with Google Account',
+                        style: GoogleFonts.outfit(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 15)),
                     ),
                   ),
                 ),
+              ],
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
+class _GoogleAccountTile extends StatelessWidget {
+  final String name;
+  final String email;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  const _GoogleAccountTile({
+    required this.name,
+    required this.email,
+    required this.isSelected,
+    required this.onTap,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.gainGreen.withOpacity(0.12) : const Color(0xFF0B121E),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: isSelected ? AppColors.gainGreen : Colors.white12),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: isSelected ? AppColors.gainGreen : Colors.white12,
+              child: Icon(icon ?? Icons.person, color: isSelected ? Colors.black : Colors.white70, size: 20),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: TextStyle(color: Colors.white, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500, fontSize: 14)),
+                  Text(email, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                ],
               ),
             ),
-          )
-        ],
+            if (isSelected) const Icon(Icons.check_circle, color: AppColors.gainGreen, size: 20),
+          ],
+        ),
       ),
     );
   }
 }
+

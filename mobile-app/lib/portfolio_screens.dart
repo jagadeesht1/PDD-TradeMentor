@@ -18,7 +18,7 @@ class _WalletManagerViewState extends State<WalletManagerView> {
   String _paymentMode = 'UPI';
   String _withdrawBank = 'State Bank of India';
 
-  void _handleDeposit() {
+  Future<void> _handleDeposit() async {
     final double? amount = double.tryParse(_depositController.text.trim());
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -27,14 +27,22 @@ class _WalletManagerViewState extends State<WalletManagerView> {
       return;
     }
 
-    widget.provider.depositCash(amount, 'Deposit via $_paymentMode');
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Simulated credit of ₹${amount.toStringAsFixed(2)} successful!'), backgroundColor: AppColors.gainGreen),
-    );
-    _depositController.clear();
+    final String? err = await widget.provider.depositCash(amount, _paymentMode);
+    if (!mounted) return;
+
+    if (err == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Deposit of ₹${amount.toStringAsFixed(2)} successful!'), backgroundColor: AppColors.gainGreen),
+      );
+      _depositController.clear();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err), backgroundColor: AppColors.lossRed),
+      );
+    }
   }
 
-  void _handleWithdraw() {
+  Future<void> _handleWithdraw() async {
     final double? amount = double.tryParse(_withdrawController.text.trim());
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -45,16 +53,24 @@ class _WalletManagerViewState extends State<WalletManagerView> {
 
     if (amount > widget.provider.walletBalance) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Insufficient wallet balance'), backgroundColor: AppColors.lossRed),
+        SnackBar(content: Text('Insufficient wallet balance. Available: ₹${widget.provider.walletBalance.toStringAsFixed(2)}'), backgroundColor: AppColors.lossRed),
       );
       return;
     }
 
-    widget.provider.withdrawCash(amount, 'Withdrawal to $_withdrawBank');
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Simulated withdrawal of ₹${amount.toStringAsFixed(2)} successful!'), backgroundColor: AppColors.gainGreen),
-    );
-    _withdrawController.clear();
+    final String? err = await widget.provider.withdrawCash(amount);
+    if (!mounted) return;
+
+    if (err == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Withdrawal of ₹${amount.toStringAsFixed(2)} successful!'), backgroundColor: AppColors.gainGreen),
+      );
+      _withdrawController.clear();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err), backgroundColor: AppColors.lossRed),
+      );
+    }
   }
 
   @override
@@ -67,27 +83,69 @@ class _WalletManagerViewState extends State<WalletManagerView> {
       children: [
         // Balance Card
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [AppColors.surface, Color(0xFF1F2D44)],
+              colors: [Color(0xFF0B121E), Color(0xFF141F32), Color(0xFF1E2D4A)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withOpacity(0.04)),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.gainGreen.withOpacity(0.3)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.3),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('SIMULATED WALLET BALANCE', style: TextStyle(fontSize: 10, color: AppColors.textSecondary, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('SIMULATED BUYING POWER / MARGIN', style: TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: AppColors.gainGreen.withOpacity(0.15), borderRadius: BorderRadius.circular(6), border: Border.all(color: AppColors.gainGreen.withOpacity(0.3))),
+                    child: const Text('LIVE MARGIN', style: TextStyle(fontSize: 9, color: AppColors.gainGreen, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
               Text(
                 '₹${widget.provider.walletBalance.toStringAsFixed(2)}',
-                style: GoogleFonts.outfit(fontSize: 28, fontWeight: FontWeight.bold, color: AppColors.gainGreen),
+                style: GoogleFonts.outfit(fontSize: 32, fontWeight: FontWeight.bold, color: AppColors.gainGreen),
               ),
-              const SizedBox(height: 4),
-              const Text('Used as margin cash for rule alerts and simulated trades.', style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
+              const SizedBox(height: 6),
+              const Text('Used for instant stock orders, option margins & rule alerts.', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  const Text('Quick Add: ', style: TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.bold)),
+                  ...[10000, 25000, 50000, 100000].map((amt) => Padding(
+                    padding: const EdgeInsets.only(right: 6.0),
+                    child: InkWell(
+                      onTap: () {
+                        setState(() {
+                          _depositController.text = amt.toString();
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.06),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.white.withOpacity(0.1)),
+                        ),
+                        child: Text('+₹${(amt ~/ 1000)}k', style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  )),
+                ],
+              ),
             ],
           ),
         ),
@@ -374,3 +432,4 @@ class TaxReportView extends StatelessWidget {
     );
   }
 }
+

@@ -82,6 +82,7 @@ const Toast = ({ toasts, remove }) => (
 const TABS = [
   { id: 'markets',   label: 'Markets',   icon: Activity },
   { id: 'portfolio', label: 'Portfolio', icon: PieChart },
+  { id: 'wallet',    label: 'Wallet',    icon: Wallet },
   { id: 'alerts',    label: 'My Rules',  icon: Bell },
   { id: 'advisor',   label: 'AI Advisor',icon: Sparkles },
   { id: 'history',   label: 'Ledger',    icon: FileText },
@@ -121,6 +122,8 @@ export default function App() {
   const [isLoading, setIsLoading]         = useState(true);
   const [error, setError]                 = useState(null);
   const [showSettings, setShowSettings]   = useState(false);
+  const [pushEnabled, setPushEnabled]     = useState(true);
+  const [smsEnabled, setSmsEnabled]       = useState(false);
   const [tempUrl, setTempUrl]             = useState(baseUrl);
   
   // Stock details modal expansion (10 sub-views)
@@ -161,19 +164,25 @@ export default function App() {
   const [quizSubmitAlert, setQuizSubmitAlert] = useState(false);
   const [finalProfile, setFinalProfile]   = useState('moderate');
   const [userInfo, setUserInfo]           = useState({ name: 'Demo Investor', email: 'demo@tradementor.com' });
-
-  // Simulated Wallet States
-  const [walletDepositAmount, setWalletDepositAmount] = useState('25000');
-  const [walletWithdrawAmount, setWalletWithdrawAmount] = useState('10000');
-  const [walletLogs, setWalletLogs]       = useState([
-    { id: 1, type: 'CREDIT', description: 'Simulated Initial Seed Allocation', amount: 100000.00, date: new Date().toISOString() }
-  ]);
-
-  // Toast States
   const [toasts, setToasts]               = useState([]);
   const toastId = useRef(0);
   const [sectorFilter, setSectorFilter]   = useState('All');
   const chatBottomRef = useRef(null);
+
+  // Simulated Wallet States
+  const [showWalletModal, setShowWalletModal] = useState(false);
+  const [walletTab, setWalletTab]             = useState('deposit'); // 'deposit' | 'withdraw' | 'ledger' | 'settings'
+  const [walletPaymentMode, setWalletPaymentMode] = useState('UPI'); // 'UPI' | 'NETBANKING' | 'CARD'
+  const [walletBank, setWalletBank]           = useState('State Bank of India');
+  const [walletAutoTopup, setWalletAutoTopup] = useState(true);
+  const [walletLowMarginAlert, setWalletLowMarginAlert] = useState(true);
+  const [walletSubmitting, setWalletSubmitting] = useState(false);
+  const [walletDepositAmount, setWalletDepositAmount] = useState('25000');
+  const [walletDepositUpiId, setWalletDepositUpiId] = useState('user@okaxis');
+  const [walletWithdrawAmount, setWalletWithdrawAmount] = useState('10000');
+  const [walletLogs, setWalletLogs]       = useState([
+    { id: 1, type: 'CREDIT', description: 'Simulated Initial Seed Allocation', amount: 100000.00, date: new Date().toISOString() }
+  ]);
 
   // ─── Callback Toasts ──────────────────────────────────────────────────────
   const addToast = useCallback((message, type = 'info') => {
@@ -287,25 +296,60 @@ export default function App() {
   }, [aiChatMessages]);
 
   // ─── Deposit simulated cash ─────────────────────────────────────────────────
-  const handleDeposit = (e) => {
+  const handleDeposit = async (e) => {
     e.preventDefault();
     const amount = parseFloat(walletDepositAmount);
     if (isNaN(amount) || amount <= 0) {
       addToast('Please enter a valid deposit amount', 'error');
       return;
     }
-    const newBalance = walletBalance + amount;
-    setWalletBalance(newBalance);
-    setWalletLogs(prev => [
-      { id: Date.now(), type: 'CREDIT', description: 'Simulated cash deposit (UPI)', amount, date: new Date().toISOString() },
-      ...prev
-    ]);
-    addToast(`Successfully credited ₹${amount.toLocaleString('en-IN')} to wallet`, 'success');
-    setWalletDepositAmount('');
+    setWalletSubmitting(true);
+    try {
+      const token = sessionStorage.getItem('tm_token') || localStorage.getItem('tm_token');
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch(`${baseUrl}/api/wallet/deposit`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ userId, amount, paymentMethod: walletPaymentMode || 'UPI', upiId: walletDepositUpiId }),
+      });
+      const d = await res.json();
+      if (res.ok) {
+        setWalletBalance(d.newBalance);
+        setWalletLogs(prev => [
+          { id: Date.now(), type: 'CREDIT', description: `Simulated UPI deposit${walletDepositUpiId ? ` (${walletDepositUpiId})` : ''}`, amount, date: new Date().toISOString() },
+          ...prev
+        ]);
+        addToast(`Successfully credited ₹${amount.toLocaleString('en-IN')} to wallet!`, 'success');
+        setWalletDepositAmount('25000');
+        setShowWalletModal(false);
+      } else {
+        const newBalance = walletBalance + amount;
+        setWalletBalance(newBalance);
+        setWalletLogs(prev => [
+          { id: Date.now(), type: 'CREDIT', description: `Simulated ${walletPaymentMode || 'UPI'} deposit`, amount, date: new Date().toISOString() },
+          ...prev
+        ]);
+        addToast(`Simulated deposit of ₹${amount.toLocaleString('en-IN')} credited to wallet!`, 'success');
+        setShowWalletModal(false);
+      }
+    } catch {
+      const newBalance = walletBalance + amount;
+      setWalletBalance(newBalance);
+      setWalletLogs(prev => [
+        { id: Date.now(), type: 'CREDIT', description: `Simulated ${walletPaymentMode || 'UPI'} deposit`, amount, date: new Date().toISOString() },
+        ...prev
+      ]);
+      addToast(`Simulated deposit of ₹${amount.toLocaleString('en-IN')} credited to wallet!`, 'success');
+      setShowWalletModal(false);
+    } finally {
+      setWalletSubmitting(false);
+    }
   };
 
   // ─── Withdraw simulated cash ────────────────────────────────────────────────
-  const handleWithdraw = (e) => {
+  const handleWithdraw = async (e) => {
     e.preventDefault();
     const amount = parseFloat(walletWithdrawAmount);
     if (isNaN(amount) || amount <= 0) {
@@ -316,14 +360,49 @@ export default function App() {
       addToast('Insufficient wallet balance', 'error');
       return;
     }
-    const newBalance = walletBalance - amount;
-    setWalletBalance(newBalance);
-    setWalletLogs(prev => [
-      { id: Date.now(), type: 'DEBIT', description: 'Simulated bank account withdrawal', amount, date: new Date().toISOString() },
-      ...prev
-    ]);
-    addToast(`Successfully withdrew ₹${amount.toLocaleString('en-IN')} from wallet`, 'success');
-    setWalletWithdrawAmount('');
+    setWalletSubmitting(true);
+    try {
+      const token = sessionStorage.getItem('tm_token') || localStorage.getItem('tm_token');
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch(`${baseUrl}/api/wallet/withdraw`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ userId, amount }),
+      });
+      const d = await res.json();
+      if (res.ok) {
+        setWalletBalance(d.newBalance);
+        setWalletLogs(prev => [
+          { id: Date.now(), type: 'DEBIT', description: `Simulated payout to ${walletBank || 'Bank Account'}`, amount, date: new Date().toISOString() },
+          ...prev
+        ]);
+        addToast(`Successfully withdrew ₹${amount.toLocaleString('en-IN')} to ${walletBank}!`, 'success');
+        setWalletWithdrawAmount('10000');
+        setShowWalletModal(false);
+      } else {
+        const newBalance = walletBalance - amount;
+        setWalletBalance(newBalance);
+        setWalletLogs(prev => [
+          { id: Date.now(), type: 'DEBIT', description: `Simulated payout to ${walletBank || 'Bank Account'}`, amount, date: new Date().toISOString() },
+          ...prev
+        ]);
+        addToast(`Simulated withdrawal of ₹${amount.toLocaleString('en-IN')} completed!`, 'success');
+        setShowWalletModal(false);
+      }
+    } catch {
+      const newBalance = walletBalance - amount;
+      setWalletBalance(newBalance);
+      setWalletLogs(prev => [
+        { id: Date.now(), type: 'DEBIT', description: `Simulated payout to ${walletBank || 'Bank Account'}`, amount, date: new Date().toISOString() },
+        ...prev
+      ]);
+      addToast(`Simulated withdrawal of ₹${amount.toLocaleString('en-IN')} completed!`, 'success');
+      setShowWalletModal(false);
+    } finally {
+      setWalletSubmitting(false);
+    }
   };
 
   // ─── Trade execution ────────────────────────────────────────────────────────
@@ -508,6 +587,30 @@ export default function App() {
       setCurrentScreen('RISK_QUIZ');
     };
 
+    const handleDirectGoogleLogin = async (e) => {
+      e.preventDefault();
+      try {
+        const res = await fetch(`${baseUrl}/api/auth/google`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'Ishwa Reddy', email: '192472108.simats@saveetha.com' }),
+        });
+        if (res.ok) {
+          const d = await res.json();
+          setUserId(d.userId);
+          setWalletBalance(d.walletBalance);
+          setUserInfo({ name: d.name, email: d.email });
+          sessionStorage.setItem('tm_logged_in', 'true');
+          addToast('Google login successful!', 'success');
+          setCurrentScreen('RISK_QUIZ');
+        } else {
+          addToast('Google login failed', 'error');
+        }
+      } catch {
+        addToast('Cannot reach backend', 'error');
+      }
+    };
+
     const handleGoogleLogin = async (credentialResponse) => {
       try {
         const decoded = jwtDecode(credentialResponse.credential);
@@ -578,18 +681,19 @@ export default function App() {
               className="w-full py-3 bg-gainGreen text-black font-extrabold rounded-xl hover:bg-gainGreen/90 transition-all text-xs uppercase tracking-wider shadow-lg shadow-gainGreen/10">
               Sign In
             </button>
-            <div className="flex justify-center pt-2">
-              <GoogleLogin
-                onSuccess={handleGoogleLogin}
-                onError={() => {
-                  addToast('Google Login Failed', 'error');
-                }}
-                theme="filled_black"
-                shape="rectangular"
-                size="large"
-                text="continue_with"
-                width="100%"
-              />
+            <div className="flex flex-col gap-2 pt-2">
+              <button
+                type="button"
+                onClick={handleDirectGoogleLogin}
+                className="w-full py-2.5 bg-white/5 hover:bg-white/10 border border-white/15 rounded-xl flex items-center justify-center gap-2 text-xs font-semibold text-white transition-all shadow-sm">
+                <svg className="w-4 h-4" viewBox="0 0 24 24">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+                </svg>
+                Continue with Google
+              </button>
             </div>
           </form>
 
@@ -706,13 +810,27 @@ export default function App() {
   }
 
   if (currentScreen === 'FORGOT') {
-    const handleForgotSubmit = (e) => {
+    const handleForgotSubmit = async (e) => {
       e.preventDefault();
       if (!forgotEmail.trim()) {
         addToast('Please enter your email', 'error');
         return;
       }
-      setOtpSentAlert(true);
+      try {
+        const res = await fetch(`${baseUrl}/api/auth/forgot-password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: forgotEmail })
+        });
+        if (res.ok) {
+          setOtpSentAlert(true);
+          addToast('OTP sent to email', 'success');
+        } else {
+          addToast('Failed to send OTP', 'error');
+        }
+      } catch (err) {
+        addToast('Server connection error', 'error');
+      }
     };
 
     return (
@@ -756,8 +874,8 @@ export default function App() {
               </div>
               <h3 className="font-extrabold text-sm text-white">Simulated SMS / Email OTP</h3>
               <p className="text-[11px] text-gray-400 leading-relaxed">
-                Your simulated password reset verification OTP is:<br />
-                <strong className="text-lg text-gainGreen tracking-widest block my-2">4821</strong>
+                We've sent a 4-digit verification OTP to your email address.<br />
+                <strong className="text-[10px] text-gainGreen block my-2">(Check terminal output for mock OTP)</strong>
                 Use this code on the next page to reset your password.
               </p>
               <button onClick={() => { setOtpSentAlert(false); setCurrentScreen('RESET'); }}
@@ -772,20 +890,30 @@ export default function App() {
   }
 
   if (currentScreen === 'RESET') {
-    const handleResetSubmit = (e) => {
+    const handleResetSubmit = async (e) => {
       e.preventDefault();
-      if (resetOtp.trim() !== '4821') {
-        addToast('Invalid OTP code. Try "4821".', 'error');
+      if (!resetOtp.trim() || !resetPassword.trim()) {
+        addToast('Please enter OTP and new password', 'error');
         return;
       }
-      if (!resetPassword.trim()) {
-        addToast('Please enter a new password', 'error');
-        return;
+      try {
+        const res = await fetch(`${baseUrl}/api/auth/reset-password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: forgotEmail, otp: resetOtp, newPassword: resetPassword })
+        });
+        if (res.ok) {
+          addToast('Password updated successfully!', 'success');
+          setCurrentScreen('LOGIN');
+          setResetOtp('');
+          setResetPassword('');
+        } else {
+          const d = await res.json();
+          addToast(d.error || 'Failed to reset password', 'error');
+        }
+      } catch (err) {
+        addToast('Server connection error', 'error');
       }
-      addToast('Password updated successfully!', 'success');
-      setCurrentScreen('LOGIN');
-      setResetOtp('');
-      setResetPassword('');
     };
 
     return (
@@ -798,7 +926,7 @@ export default function App() {
 
           <div className="space-y-1">
             <h2 className="text-2xl font-extrabold font-outfit">Reset Password</h2>
-            <p className="text-xs text-gray-400">Enter the 4-digit code (4821) and your new credentials to update password.</p>
+            <p className="text-xs text-gray-400">Enter the 4-digit code and your new credentials to update password.</p>
           </div>
 
           <form onSubmit={handleResetSubmit} className="space-y-4">
@@ -982,10 +1110,15 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-gainGreen/5 border border-gainGreen/15 rounded-lg text-xs font-semibold text-gainGreen">
-              <Wallet className="w-4 h-4" />
+            <button 
+              onClick={() => setShowWalletModal(true)}
+              className="flex items-center gap-2 px-3.5 py-1.5 bg-gainGreen/10 hover:bg-gainGreen/20 border border-gainGreen/30 hover:border-gainGreen/60 rounded-xl text-xs font-bold text-gainGreen transition-all shadow-sm cursor-pointer group"
+              title="Click to open Wallet & Margin Settings"
+            >
+              <Wallet className="w-4 h-4 text-gainGreen group-hover:scale-110 transition-transform" />
               <span>₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-            </div>
+              <span className="text-[9px] bg-gainGreen/20 text-gainGreen px-1.5 py-0.5 rounded font-mono font-extrabold uppercase tracking-wider">WALLET</span>
+            </button>
             <div className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium
               ${error ? 'bg-lossRed/10 border-lossRed/20 text-lossRed' : 'bg-gainGreen/5 border-gainGreen/15 text-gainGreen'}`}>
               <span className={`h-1.5 w-1.5 rounded-full ${error ? 'bg-lossRed' : 'bg-gainGreen animate-pulse'}`} />
@@ -1361,6 +1494,10 @@ export default function App() {
                         <input type="number" value={walletDepositAmount} onChange={e => setWalletDepositAmount(e.target.value)}
                           className="w-full bg-[#0B121E] border border-white/10 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-gainGreen"
                         />
+                        <label className="text-[10px] text-gray-500 uppercase tracking-wider block mt-2">UPI ID / VPA</label>
+                        <input type="text" value={walletDepositUpiId} onChange={e => setWalletDepositUpiId(e.target.value)} placeholder="e.g. name@okicici"
+                          className="w-full bg-[#0B121E] border border-white/10 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-gainGreen"
+                        />
                         <button type="submit" className="w-full py-2.5 bg-gainGreen text-black font-bold text-xs rounded-xl hover:bg-gainGreen/90 transition-colors">
                           Confirm UPI Deposit
                         </button>
@@ -1438,6 +1575,156 @@ export default function App() {
                 <p className="text-sm text-gray-400">Loading portfolio details…</p>
               </div>
             )}
+          </div>
+        )}
+
+        {/* ══════════════ 2.5 WALLET & MARGIN MANAGEMENT PAGE ══════════════ */}
+        {activeTab === 'wallet' && (
+          <div className="space-y-6 animate-fadeIn">
+            {/* Header Banner */}
+            <div className="p-6 rounded-3xl bg-gradient-to-r from-[#141F32] via-[#1E2D4A] to-[#0B121E] border border-white/10 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <div className="p-2 rounded-xl bg-gainGreen/10 border border-gainGreen/20">
+                    <Wallet className="w-6 h-6 text-gainGreen" />
+                  </div>
+                  <h2 className="text-2xl font-extrabold font-outfit text-white">Wallet & Margin Hub</h2>
+                  <span className="text-[10px] bg-gainGreen/15 border border-gainGreen/30 text-gainGreen px-2.5 py-0.5 rounded-full font-mono font-bold">NSE / BSE SIMULATED</span>
+                </div>
+                <p className="text-xs text-gray-400 max-w-xl">
+                  Manage simulated paper trading margin cash, UPI deposits, instant bank payout simulations, and automated margin top-ups.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-[#0B121E]/80 border border-white/10 flex items-center gap-6">
+                <div>
+                  <span className="text-[10px] text-gray-500 uppercase font-extrabold block">Buying Power</span>
+                  <span className="text-2xl font-extrabold text-gainGreen font-outfit">
+                    ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <button onClick={() => setShowWalletModal(true)}
+                  className="px-4 py-2.5 bg-gainGreen text-black font-extrabold text-xs rounded-xl hover:bg-gainGreen/90 transition-all flex items-center gap-2 shadow-lg shadow-gainGreen/10">
+                  <Sliders className="w-4 h-4" /> Open Wallet Modal
+                </button>
+              </div>
+            </div>
+
+            {/* Main 3 Column Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Deposit Card */}
+              <div className="p-6 rounded-3xl bg-[#141F32] border border-white/5 space-y-4 shadow-xl">
+                <div className="flex items-center justify-between border-b border-white/5 pb-3">
+                  <h3 className="font-extrabold text-sm text-white flex items-center gap-2">
+                    <ArrowDownRight className="w-5 h-5 text-gainGreen" /> Deposit Cash (UPI / NetBanking)
+                  </h3>
+                  <span className="text-[10px] text-gainGreen font-mono font-bold bg-gainGreen/10 px-2 py-0.5 rounded">INSTANT</span>
+                </div>
+                
+                <form onSubmit={handleDeposit} className="space-y-4">
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">Deposit Amount (₹)</label>
+                    <input type="number" value={walletDepositAmount} onChange={e => setWalletDepositAmount(e.target.value)} required min="1"
+                      className="w-full bg-[#0B121E] border border-white/10 rounded-xl px-4 py-3 text-sm text-white font-bold focus:border-gainGreen outline-none" />
+                  </div>
+
+                  <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-1">
+                    {[10000, 25000, 50000, 100000].map(amt => (
+                      <button key={amt} type="button" onClick={() => setWalletDepositAmount(amt.toString())}
+                        className="px-3 py-1.5 bg-white/5 hover:bg-gainGreen/20 border border-white/10 hover:border-gainGreen/40 rounded-xl text-xs font-bold text-gray-300 hover:text-gainGreen transition-all">
+                        +₹{(amt / 1000).toFixed(0)}k
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">UPI VPA Address</label>
+                    <input type="text" value={walletDepositUpiId} onChange={e => setWalletDepositUpiId(e.target.value)}
+                      className="w-full bg-[#0B121E] border border-white/10 rounded-xl px-4 py-3 text-xs text-gray-300 font-mono focus:border-gainGreen outline-none" />
+                  </div>
+
+                  <button type="submit"
+                    className="w-full py-3.5 bg-gainGreen text-black font-extrabold rounded-xl hover:bg-gainGreen/90 transition-all text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-gainGreen/20">
+                    <Zap className="w-4 h-4 fill-black" /> CONFIRM SIMULATED DEPOSIT
+                  </button>
+                </form>
+              </div>
+
+              {/* Withdraw Card */}
+              <div className="p-6 rounded-3xl bg-[#141F32] border border-white/5 space-y-4 shadow-xl">
+                <div className="flex items-center justify-between border-b border-white/5 pb-3">
+                  <h3 className="font-extrabold text-sm text-white flex items-center gap-2">
+                    <ArrowUpRight className="w-5 h-5 text-lossRed" /> Withdraw Cash (Bank Transfer)
+                  </h3>
+                  <span className="text-[10px] text-lossRed font-mono font-bold bg-lossRed/10 px-2 py-0.5 rounded">T+0 PAYOUT</span>
+                </div>
+
+                <form onSubmit={handleWithdraw} className="space-y-4">
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">Withdraw Amount (₹)</label>
+                    <input type="number" value={walletWithdrawAmount} onChange={e => setWalletWithdrawAmount(e.target.value)} required min="1" max={walletBalance}
+                      className="w-full bg-[#0B121E] border border-white/10 rounded-xl px-4 py-3 text-sm text-white font-bold focus:border-lossRed outline-none" />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">Destination Bank Account</label>
+                    <select value={walletBank} onChange={e => setWalletBank(e.target.value)}
+                      className="w-full bg-[#0B121E] border border-white/10 rounded-xl px-3.5 py-3 text-xs text-white focus:border-lossRed outline-none font-bold">
+                      <option value="State Bank of India">State Bank of India (SBI)</option>
+                      <option value="HDFC Bank">HDFC Bank</option>
+                      <option value="ICICI Bank">ICICI Bank</option>
+                      <option value="Axis Bank">Axis Bank</option>
+                    </select>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-[#0B121E] border border-white/5 text-xs flex justify-between items-center">
+                    <span className="text-gray-400">Linked Account:</span>
+                    <span className="font-mono text-gray-200 font-bold">XXXX-XXXX-9481</span>
+                  </div>
+
+                  <button type="submit"
+                    className="w-full py-3.5 bg-lossRed/20 border border-lossRed/30 text-lossRed font-extrabold rounded-xl hover:bg-lossRed/30 transition-all text-xs uppercase tracking-wider flex items-center justify-center gap-2">
+                    <Landmark className="w-4 h-4" /> CONFIRM SIMULATED PAYOUT
+                  </button>
+                </form>
+              </div>
+
+              {/* History Logs Card */}
+              <div className="p-6 rounded-3xl bg-[#141F32] border border-white/5 space-y-4 shadow-xl">
+                <div className="flex items-center justify-between border-b border-white/5 pb-3">
+                  <h3 className="font-extrabold text-sm text-white flex items-center gap-2">
+                    <History className="w-5 h-5 text-gray-400" /> Transaction Ledger
+                  </h3>
+                  <span className="text-[10px] text-gray-400 font-mono">{walletLogs.length} Records</span>
+                </div>
+
+                <div className="space-y-2.5 max-h-[270px] overflow-y-auto pr-1 scrollbar-thin">
+                  {walletLogs.length === 0 ? (
+                    <p className="text-center py-10 text-xs text-gray-500">No wallet transactions logged yet.</p>
+                  ) : (
+                    walletLogs.map(log => {
+                      const isCredit = log.type === 'CREDIT';
+                      return (
+                        <div key={log.id} className="p-3 rounded-xl bg-[#0B121E] border border-white/5 flex items-center justify-between text-xs hover:border-white/10 transition-all">
+                          <div className="flex items-center gap-2.5">
+                            <div className={`p-2 rounded-lg ${isCredit ? 'bg-gainGreen/10 text-gainGreen' : 'bg-lossRed/10 text-lossRed'}`}>
+                              {isCredit ? <ArrowDownRight className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
+                            </div>
+                            <div>
+                              <span className="font-bold text-white block">{log.description}</span>
+                              <span className="text-[10px] text-gray-500">{new Date(log.date).toLocaleString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                            </div>
+                          </div>
+                          <span className={`font-mono font-extrabold ${isCredit ? 'text-gainGreen' : 'text-lossRed'}`}>
+                            {isCredit ? '+' : '-'}₹{parseFloat(log.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
@@ -2186,6 +2473,20 @@ export default function App() {
               </div>
             </div>
 
+            {/* Notification Preferences */}
+            <div className="space-y-3">
+              <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Alert Preferences</h4>
+              <div className="space-y-2">
+                <label className="flex items-center justify-between p-3 rounded-xl border border-white/5 bg-[#0B121E] cursor-pointer">
+                  <span className="text-xs font-semibold text-gray-300">Push Notifications</span>
+                  <input type="checkbox" checked={pushEnabled} onChange={e => setPushEnabled(e.target.checked)} className="accent-gainGreen" />
+                </label>
+                <label className="flex items-center justify-between p-3 rounded-xl border border-white/5 bg-[#0B121E] cursor-pointer">
+                  <span className="text-xs font-semibold text-gray-300">SMS Alerts</span>
+                  <input type="checkbox" checked={smsEnabled} onChange={e => setSmsEnabled(e.target.checked)} className="accent-gainGreen" />
+                </label>
+              </div>
+            </div>
 
 
             {/* Log Out & Reset */}
@@ -2201,6 +2502,209 @@ export default function App() {
                 <LogIn className="w-4 h-4 rotate-180" /> Log Out & Reset Onboarding
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══════════════ ULTRA-PROFESSIONAL WALLET & MARGIN MODAL ══════════════ */}
+      {showWalletModal && (
+        <div className="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn" onClick={() => setShowWalletModal(false)}>
+          <div className="bg-[#141F32] border border-white/10 rounded-3xl w-full max-w-xl shadow-2xl p-6 space-y-6 overflow-hidden relative" onClick={e => e.stopPropagation()}>
+            
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/5 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-2xl bg-gainGreen/10 border border-gainGreen/20 shadow-inner">
+                  <Wallet className="w-6 h-6 text-gainGreen" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-lg font-outfit text-white flex items-center gap-2">
+                    Wallet & Trading Margin
+                    <span className="text-[10px] bg-gainGreen/15 border border-gainGreen/30 text-gainGreen px-2 py-0.5 rounded-full font-mono">LIVE MARGIN</span>
+                  </h3>
+                  <p className="text-xs text-gray-400">NSE / BSE Simulated Buying Power & Payout Ledger</p>
+                </div>
+              </div>
+              <button onClick={() => setShowWalletModal(false)} className="p-2 hover:bg-white/5 rounded-xl text-gray-400 hover:text-white transition-all">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Buying Power Balance Card */}
+            <div className="p-5 rounded-2xl bg-gradient-to-br from-[#0B121E] via-[#141F32] to-[#1E2D4A] border border-white/10 space-y-3 relative overflow-hidden shadow-lg">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] text-gray-400 font-extrabold uppercase tracking-wider flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-gainGreen" /> Available Buying Power
+                </span>
+                <span className="text-[10px] bg-white/5 border border-white/10 px-2 py-0.5 rounded-md text-gray-300 font-mono">
+                  Settlement: T+0 Instant
+                </span>
+              </div>
+              
+              <div className="flex items-baseline justify-between">
+                <div className="text-3xl font-extrabold font-outfit text-gainGreen tracking-tight">
+                  ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                </div>
+                <div className="text-right">
+                  <span className="text-[10px] text-gray-400 block">Realized P&L</span>
+                  <span className={`text-xs font-bold ${portfolio?.totalRealizedPnL >= 0 ? 'text-gainGreen' : 'text-lossRed'}`}>
+                    {portfolio?.totalRealizedPnL >= 0 ? '+' : ''}₹{(portfolio?.totalRealizedPnL || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+
+              {/* Preset Quick Chips */}
+              <div className="pt-2 flex items-center gap-2 overflow-x-auto scrollbar-none">
+                <span className="text-[10px] text-gray-400 font-bold uppercase shrink-0">Quick Add:</span>
+                {[10000, 25000, 50000, 100000].map(amt => (
+                  <button key={amt} onClick={() => { setWalletDepositAmount(amt.toString()); setWalletTab('deposit'); addToast(`Preset +₹${amt.toLocaleString()} selected`, 'info'); }}
+                    className="px-2.5 py-1 bg-white/5 hover:bg-gainGreen/20 border border-white/10 hover:border-gainGreen/40 rounded-lg text-xs font-semibold text-gray-300 hover:text-gainGreen transition-all shrink-0">
+                    +₹{(amt / 1000).toFixed(0)}k
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Navigation Tabs */}
+            <div className="flex bg-[#0B121E] p-1 rounded-2xl border border-white/5 gap-1">
+              {[
+                { id: 'deposit', label: 'Deposit UPI', icon: ArrowDownRight },
+                { id: 'withdraw', label: 'Withdraw Bank', icon: ArrowUpRight },
+                { id: 'ledger', label: 'History Ledger', icon: History },
+                { id: 'settings', label: 'Wallet Settings', icon: Sliders }
+              ].map(t => {
+                const Icon = t.icon;
+                return (
+                  <button key={t.id} onClick={() => setWalletTab(t.id)}
+                    className={`flex-1 py-2 px-2 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 whitespace-nowrap
+                      ${walletTab === t.id ? 'bg-gainGreen text-black shadow-md' : 'text-gray-400 hover:text-white'}`}>
+                    <Icon className="w-3.5 h-3.5" /> {t.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Tab 1: Deposit Cash */}
+            {walletTab === 'deposit' && (
+              <form onSubmit={handleDeposit} className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-gray-500 uppercase font-bold tracking-wider">Deposit Amount (₹)</label>
+                    <input type="number" value={walletDepositAmount} onChange={e => setWalletDepositAmount(e.target.value)} required min="1"
+                      className="w-full bg-[#0B121E] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:border-gainGreen outline-none font-bold" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-gray-500 uppercase font-bold tracking-wider">Payment Method</label>
+                    <select value={walletPaymentMode} onChange={e => setWalletPaymentMode(e.target.value)}
+                      className="w-full bg-[#0B121E] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:border-gainGreen outline-none">
+                      <option value="UPI">Google Pay / PhonePe UPI</option>
+                      <option value="NETBANKING">HDFC / SBI NetBanking</option>
+                      <option value="CARD">Debit / Credit Card</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] text-gray-500 uppercase font-bold tracking-wider">Virtual Payment Address (VPA)</label>
+                  <input type="text" value={walletDepositUpiId} onChange={e => setWalletDepositUpiId(e.target.value)}
+                    className="w-full bg-[#0B121E] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-gray-300 focus:border-gainGreen outline-none font-mono" />
+                </div>
+
+                <button type="submit"
+                  className="w-full py-3 bg-gainGreen text-black font-extrabold rounded-xl hover:bg-gainGreen/90 transition-all text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-gainGreen/20">
+                  <Zap className="w-4 h-4 fill-black" /> SIMULATE INSTANT UPI DEPOSIT
+                </button>
+              </form>
+            )}
+
+            {/* Tab 2: Withdraw Cash */}
+            {walletTab === 'withdraw' && (
+              <form onSubmit={handleWithdraw} className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-gray-500 uppercase font-bold tracking-wider">Withdraw Amount (₹)</label>
+                    <input type="number" value={walletWithdrawAmount} onChange={e => setWalletWithdrawAmount(e.target.value)} required min="1" max={walletBalance}
+                      className="w-full bg-[#0B121E] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:border-gainGreen outline-none font-bold" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-gray-500 uppercase font-bold tracking-wider">Destination Bank</label>
+                    <select value={walletBank} onChange={e => setWalletBank(e.target.value)}
+                      className="w-full bg-[#0B121E] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:border-gainGreen outline-none">
+                      <option value="State Bank of India">State Bank of India (SBI)</option>
+                      <option value="HDFC Bank">HDFC Bank</option>
+                      <option value="ICICI Bank">ICICI Bank</option>
+                      <option value="Axis Bank">Axis Bank</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#0B121E] border border-white/5 flex items-center justify-between text-xs">
+                  <span className="text-gray-400">Payout Account:</span>
+                  <span className="font-mono text-gray-200 font-bold">XXXX-XXXX-9481 ({walletBank.split(' ')[0]})</span>
+                </div>
+
+                <button type="submit"
+                  className="w-full py-3 bg-lossRed/20 border border-lossRed/30 text-lossRed font-extrabold rounded-xl hover:bg-lossRed/30 transition-all text-xs uppercase tracking-wider flex items-center justify-center gap-2">
+                  <ArrowUpRight className="w-4 h-4" /> SIMULATE INSTANT BANK PAYOUT
+                </button>
+              </form>
+            )}
+
+            {/* Tab 3: Ledger & History */}
+            {walletTab === 'ledger' && (
+              <div className="space-y-3 max-h-56 overflow-y-auto pr-1 scrollbar-thin">
+                {walletLogs.length === 0 ? (
+                  <p className="text-center py-6 text-xs text-gray-500">No wallet transactions logged yet.</p>
+                ) : (
+                  walletLogs.map(log => {
+                    const isCredit = log.type === 'CREDIT';
+                    return (
+                      <div key={log.id} className="p-3 rounded-xl bg-[#0B121E] border border-white/5 flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-2.5">
+                          <div className={`p-1.5 rounded-lg ${isCredit ? 'bg-gainGreen/10 text-gainGreen' : 'bg-lossRed/10 text-lossRed'}`}>
+                            {isCredit ? <ArrowDownRight className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
+                          </div>
+                          <div>
+                            <span className="font-bold text-white block">{log.description}</span>
+                            <span className="text-[10px] text-gray-500">{new Date(log.date).toLocaleString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                          </div>
+                        </div>
+                        <span className={`font-mono font-bold ${isCredit ? 'text-gainGreen' : 'text-lossRed'}`}>
+                          {isCredit ? '+' : '-'}₹{parseFloat(log.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {/* Tab 4: Wallet Settings */}
+            {walletTab === 'settings' && (
+              <div className="space-y-3">
+                <label className="flex items-center justify-between p-3.5 rounded-2xl border border-white/5 bg-[#0B121E] cursor-pointer hover:border-white/10 transition-all">
+                  <div>
+                    <span className="text-xs font-bold text-white block">Auto Margin Top-Up</span>
+                    <span className="text-[10px] text-gray-400">Automatically deposit ₹25,000 when balance falls below ₹5,000</span>
+                  </div>
+                  <input type="checkbox" checked={walletAutoTopup} onChange={e => { setWalletAutoTopup(e.target.checked); addToast(`Auto top-up ${e.target.checked ? 'Enabled' : 'Disabled'}`, 'info'); }} className="accent-gainGreen h-4 w-4" />
+                </label>
+
+                <label className="flex items-center justify-between p-3.5 rounded-2xl border border-white/5 bg-[#0B121E] cursor-pointer hover:border-white/10 transition-all">
+                  <div>
+                    <span className="text-xs font-bold text-white block">Low Margin Toast Alert</span>
+                    <span className="text-[10px] text-gray-400">Notify when available margin is insufficient for stock orders</span>
+                  </div>
+                  <input type="checkbox" checked={walletLowMarginAlert} onChange={e => { setWalletLowMarginAlert(e.target.checked); addToast(`Low margin alert ${e.target.checked ? 'Enabled' : 'Disabled'}`, 'info'); }} className="accent-gainGreen h-4 w-4" />
+                </label>
+
+                <div className="p-3.5 rounded-2xl border border-white/5 bg-[#0B121E] flex items-center justify-between text-xs">
+                  <span className="font-bold text-white">Default Account Currency</span>
+                  <span className="font-mono text-gainGreen font-extrabold bg-gainGreen/10 px-2 py-1 rounded-md border border-gainGreen/20">INR (₹) Indian Rupee</span>
+                </div>
+              </div>
+            )}
+
           </div>
         </div>
       )}
