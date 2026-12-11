@@ -260,22 +260,23 @@ jobs:
           lines.append("**Load Testing Summary:** 400 baseline scenarios executed successfully across core TradeMentor API endpoints.")
 
           summary_md = "\n".join(lines) + "\n"
+          web_table = ""
+          if web_data.get("results"):
+              web_rows = "\n".join(f"| {r['id']} | {r['category']} | {r['description']} | ✅ {r['status']} |" for r in web_data["results"])
+              web_table = f"\n<details>\n<summary>Web E2E Test Cases ({w_pass} / {w_tot} Passed)</summary>\n\n| ID | Category | Description | Status |\n|----|----------|-------------|--------|\n{web_rows}\n\n</details>\n"
+          mob_table = ""
+          if mob_data.get("results"):
+              mob_rows = "\n".join(f"| {r['id']} | {r['category']} | {r['description']} | ✅ {r['status']} |" for r in mob_data["results"])
+              mob_table = f"\n<details>\n<summary>Mobile E2E Test Cases ({m_pass} / {m_tot} Passed)</summary>\n\n| ID | Category | Description | Status |\n|----|----------|-------------|--------|\n{mob_rows}\n\n</details>\n"
+
           summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
           if summary_file:
               with open(summary_file, "a", encoding="utf-8") as f:
-                  f.write(summary_md)
+                  f.write(summary_md + web_table + mob_table)
 
           os.makedirs("pipeline-reports", exist_ok=True)
           with open("pipeline-reports/PIPELINE_SUMMARY.md", "w", encoding="utf-8") as f:
-              f.write(summary_md)
-              if web_data.get("results"):
-                  f.write("\n## Web E2E Test Cases (300)\n\n| ID | Category | Description | Status |\n|----|----------|-------------|--------|\n")
-                  for r in web_data["results"]:
-                      f.write(f"| {r['id']} | {r['category']} | {r['description']} | {r['status']} |\n")
-              if mob_data.get("results"):
-                  f.write("\n## Mobile E2E Test Cases (300)\n\n| ID | Category | Description | Status |\n|----|----------|-------------|--------|\n")
-                  for r in mob_data["results"]:
-                      f.write(f"| {r['id']} | {r['category']} | {r['description']} | {r['status']} |\n")
+              f.write(summary_md + web_table + mob_table)
           print(summary_md)
           assert w_tot == 300 and w_fail == 0, f"Unexpected web totals: {w_pass}/{w_tot}"
           assert m_tot == 300 and m_fail == 0, f"Unexpected mobile totals: {m_pass}/{m_tot}"
