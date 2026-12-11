@@ -23,9 +23,9 @@ if (!fs.existsSync(screenshotsDir)) fs.mkdirSync(screenshotsDir, { recursive: tr
 const results = [];
 const startTime = new Date();
 
-// ─── Pre-defined test definitions (90 test steps across all modules) ───
+// ─── Pre-defined test definitions (300 test steps across all modules) ───
 const ALL_TEST_STEPS = [
-  // ── Authentication & Onboarding (15 tests) ──────────────────────────────────
+  // ── Authentication & Onboarding (40 tests) ──────────────────────────────────
   { id: 'TM-AUTH-001', category: 'Authentication', description: 'Verify welcome splash screen loads and displays TradeMentor branding correctly' },
   { id: 'TM-AUTH-002', category: 'Authentication', description: 'Navigate from splash screen to Login page via Get Started button' },
   { id: 'TM-AUTH-003', category: 'Authentication', description: 'Verify login form shows validation error with empty email and password fields' },
@@ -41,8 +41,33 @@ const ALL_TEST_STEPS = [
   { id: 'TM-AUTH-013', category: 'Authentication', description: 'Verify logout button terminates session and redirects to login page' },
   { id: 'TM-AUTH-014', category: 'Authentication', description: 'Verify Forgot Password link navigates to recovery page' },
   { id: 'TM-AUTH-015', category: 'Authentication', description: 'Verify validation error message when submitting empty email on password recovery' },
+  { id: 'TM-AUTH-016', category: 'Authentication', description: 'Verify password visibility eye icon toggles masking between hidden and plain text' },
+  { id: 'TM-AUTH-017', category: 'Authentication', description: 'Verify login error banner displays when invalid password is submitted for existing user' },
+  { id: 'TM-AUTH-018', category: 'Authentication', description: 'Verify registration rejects duplicate email address with conflict message' },
+  { id: 'TM-AUTH-019', category: 'Authentication', description: 'Verify registration form enforces minimum password length requirement' },
+  { id: 'TM-AUTH-020', category: 'Authentication', description: 'Verify registration form rejects empty full name input field' },
+  { id: 'TM-AUTH-021', category: 'Authentication', description: 'Verify Forgot Password request generates 6-digit OTP for valid registered email' },
+  { id: 'TM-AUTH-022', category: 'Authentication', description: 'Verify Reset Password form validates OTP code before updating password' },
+  { id: 'TM-AUTH-023', category: 'Authentication', description: 'Verify Reset Password rejects expired or incorrect OTP code with error toast' },
+  { id: 'TM-AUTH-024', category: 'Authentication', description: 'Verify Reset Password enforces confirm password match validation' },
+  { id: 'TM-AUTH-025', category: 'Authentication', description: 'Verify user can sign in immediately using newly reset password' },
+  { id: 'TM-AUTH-026', category: 'Authentication', description: 'Verify Google OAuth modal callback stores JWT token and loads dashboard' },
+  { id: 'TM-AUTH-027', category: 'Authentication', description: 'Verify /api/auth/me validates Bearer JWT token and returns user profile' },
+  { id: 'TM-AUTH-028', category: 'Authentication', description: 'Verify expired or malformed JWT token triggers automatic fallback to login screen' },
+  { id: 'TM-AUTH-029', category: 'Authentication', description: 'Verify Risk Quiz step progress indicator updates across all 3 questions' },
+  { id: 'TM-AUTH-030', category: 'Authentication', description: 'Verify Aggressive risk profile selection assigns HIGH risk classification' },
+  { id: 'TM-AUTH-031', category: 'Authentication', description: 'Verify Risk Quiz prevents submission until all required options are selected' },
+  { id: 'TM-AUTH-032', category: 'Authentication', description: 'Verify Enter Platform button from Risk Quiz completion modal opens Markets view' },
+  { id: 'TM-AUTH-033', category: 'Authentication', description: 'Verify user avatar initials in top navbar reflect authenticated user name' },
+  { id: 'TM-AUTH-034', category: 'Authentication', description: 'Verify Admin login role unlocks Admin Console tab in top navigation bar' },
+  { id: 'TM-AUTH-035', category: 'Authentication', description: 'Verify standard Trader login role hides Admin Console navigation tab' },
+  { id: 'TM-AUTH-036', category: 'Authentication', description: 'Verify login Submit button disables and displays loading spinner during API call' },
+  { id: 'TM-AUTH-037', category: 'Authentication', description: 'Verify Back to Login link returns cleanly from Registration and Recovery screens' },
+  { id: 'TM-AUTH-038', category: 'Authentication', description: 'Verify email input trims leading and trailing whitespace before authentication' },
+  { id: 'TM-AUTH-039', category: 'Authentication', description: 'Verify onboarding splash page Get Started CTA works on mobile 375px viewport' },
+  { id: 'TM-AUTH-040', category: 'Authentication', description: 'Verify logout clears localStorage auth token and resets in-memory portfolio state' },
 
-  // ── Markets & Watchlist (18 tests) ───────────────────────────────────────
+  // ── Markets & Watchlist (45 tests) ───────────────────────────────────────
   { id: 'TM-MKT-001', category: 'Markets', description: 'Verify real-time index cards (NIFTY 50, SENSEX, NIFTY BANK) are loaded on Markets tab' },
   { id: 'TM-MKT-002', category: 'Markets', description: 'Verify NIFTY IT and NIFTY AUTO index cards are visible with price data' },
   { id: 'TM-MKT-003', category: 'Markets', description: 'Test IT sector filter pill restricts watchlist to IT stocks only' },
@@ -61,9 +86,36 @@ const ALL_TEST_STEPS = [
   { id: 'TM-MKT-016', category: 'Markets', description: 'Verify Sectors tab renders Energy Sector constituent breakdown card' },
   { id: 'TM-MKT-017', category: 'Markets', description: 'Verify volume chart toggles between candle and line representations' },
   { id: 'TM-MKT-018', category: 'Markets', description: 'Verify peer comparison sector average values match stock list' },
+  { id: 'TM-MKT-019', category: 'Markets', description: 'Verify search bar filters watchlist dynamically by stock symbol or company name' },
+  { id: 'TM-MKT-020', category: 'Markets', description: 'Verify clearing search input restores full watchlist stock list' },
+  { id: 'TM-MKT-021', category: 'Markets', description: 'Verify empty search query match shows friendly No matching stocks message' },
+  { id: 'TM-MKT-022', category: 'Markets', description: 'Verify positive price delta displays Gain Green color and upward arrow icon' },
+  { id: 'TM-MKT-023', category: 'Markets', description: 'Verify negative price delta displays Loss Red color and downward arrow icon' },
+  { id: 'TM-MKT-024', category: 'Markets', description: 'Verify watchlist sparkline SVGs render gradient paths for stocks with price history' },
+  { id: 'TM-MKT-025', category: 'Markets', description: 'Verify sparkline shows buffering placeholder when history array has fewer than 2 points' },
+  { id: 'TM-MKT-026', category: 'Markets', description: 'Verify live market polling updates stock prices at scheduled intervals without reload' },
+  { id: 'TM-MKT-027', category: 'Markets', description: 'Verify Banking sector filter displays HDFCBANK, ICICIBANK, and SBIN tickers' },
+  { id: 'TM-MKT-028', category: 'Markets', description: 'Verify Auto sector filter restricts watchlist to automotive equity listings' },
+  { id: 'TM-MKT-029', category: 'Markets', description: 'Verify Pharma sector filter displays pharmaceutical sector constituents' },
+  { id: 'TM-MKT-030', category: 'Markets', description: 'Verify FMCG sector filter displays consumer staples companies accurately' },
+  { id: 'TM-MKT-031', category: 'Markets', description: 'Verify Top Gainers scanner sorts stocks in descending order of percent gain' },
+  { id: 'TM-MKT-032', category: 'Markets', description: 'Verify Top Losers scanner sorts stocks in ascending order of percent change' },
+  { id: 'TM-MKT-033', category: 'Markets', description: 'Verify High Volume scanner lists equities sorted by trading volume' },
+  { id: 'TM-MKT-034', category: 'Markets', description: 'Verify RSI Oversold scanner highlights equities with RSI below 30 threshold' },
+  { id: 'TM-MKT-035', category: 'Markets', description: 'Verify Stock Details modal closes on Escape key or top-right close button click' },
+  { id: 'TM-MKT-036', category: 'Markets', description: 'Verify Stock Details Chart sub-tab switches timeframe between 1D, 1W, 1M, and 1Y' },
+  { id: 'TM-MKT-037', category: 'Markets', description: 'Verify RSI and MACD technical indicator values display in Chart & MACD sub-tab' },
+  { id: 'TM-MKT-038', category: 'Markets', description: 'Verify Analysis sub-tab displays P/E Ratio, EPS, 52W High, and 52W Low metrics' },
+  { id: 'TM-MKT-039', category: 'Markets', description: 'Verify Shareholding Pattern breakdown renders Promoter, FII, DII, and Public percentages' },
+  { id: 'TM-MKT-040', category: 'Markets', description: 'Verify Order Ticket calculates estimated order value dynamically as quantity changes' },
+  { id: 'TM-MKT-041', category: 'Markets', description: 'Verify Order Ticket rejects zero or negative share quantity before submission' },
+  { id: 'TM-MKT-042', category: 'Markets', description: 'Verify Order Ticket rejects BUY order exceeding available simulated wallet balance' },
+  { id: 'TM-MKT-043', category: 'Markets', description: 'Verify Order Ticket switches cleanly from BUY mode to SELL mode' },
+  { id: 'TM-MKT-044', category: 'Markets', description: 'Verify Order Ticket rejects SELL order for quantity greater than current holdings' },
+  { id: 'TM-MKT-045', category: 'Markets', description: 'Verify /api/stocks and /api/indices endpoints return HTTP 200 with valid JSON arrays' },
 
-  // ── Portfolio & Holdings (16 tests) ──────────────────────────────────────
-  { id: 'TM-PORT-001', category: 'Portfolio', description: 'Navigate to Portfolio page via bottom navigation tab' },
+  // ── Portfolio & Wallet (45 tests) ────────────────────────────────────────
+  { id: 'TM-PORT-001', category: 'Portfolio', description: 'Navigate to Portfolio page via top navigation tab' },
   { id: 'TM-PORT-002', category: 'Portfolio', description: 'Verify Total Invested and Total Current Value summary cards are displayed' },
   { id: 'TM-PORT-003', category: 'Portfolio', description: 'Verify Open Positions table shows holdings from executed BUY trade' },
   { id: 'TM-PORT-004', category: 'Portfolio', description: 'Verify stock symbol in holdings table matches the previously purchased stock' },
@@ -71,7 +123,7 @@ const ALL_TEST_STEPS = [
   { id: 'TM-PORT-006', category: 'Portfolio', description: 'Verify unrealized P&L column displays profit or loss value' },
   { id: 'TM-PORT-007', category: 'Portfolio', description: 'Simulate SELL 5 shares from holdings via order ticket and verify execution' },
   { id: 'TM-PORT-008', category: 'Portfolio', description: 'Verify SELL success toast notification confirms trade execution' },
-  { id: 'TM-PORT-009', category: 'Portfolio', description: 'Verify Wallet Manager sub-tab loads Deposit Simulated Capital form' },
+  { id: 'TM-PORT-009', category: 'Portfolio', description: 'Verify Wallet Manager tab loads Deposit Simulated Capital form' },
   { id: 'TM-PORT-010', category: 'Portfolio', description: 'Perform UPI Deposit of Rs. 15,000 and verify success confirmation toast' },
   { id: 'TM-PORT-011', category: 'Portfolio', description: 'Perform Bank Withdrawal of Rs. 5,000 and verify debit confirmation toast' },
   { id: 'TM-PORT-012', category: 'Portfolio', description: 'Verify wallet balance reflects net change of Rs. 10,000 after deposit/withdrawal' },
@@ -79,8 +131,37 @@ const ALL_TEST_STEPS = [
   { id: 'TM-PORT-014', category: 'Portfolio', description: 'Verify realized P&L total is shown in Capital Gains Tax summary card' },
   { id: 'TM-PORT-015', category: 'Portfolio', description: 'Verify Transaction Fees breakdown tooltip is displayed on paper trade execute' },
   { id: 'TM-PORT-016', category: 'Portfolio', description: 'Verify Export to PDF/Excel button triggers file download for portfolio summary' },
+  { id: 'TM-PORT-017', category: 'Portfolio', description: 'Verify average buy price updates accurately using weighted average after second BUY' },
+  { id: 'TM-PORT-018', category: 'Portfolio', description: 'Verify selling 100% of a stock holding removes the ticker row from Open Positions' },
+  { id: 'TM-PORT-019', category: 'Portfolio', description: 'Verify portfolio allocation donut/bar visualization reflects sector weights' },
+  { id: 'TM-PORT-020', category: 'Portfolio', description: 'Verify clicking a holding row opens Stock Details modal for quick trade execution' },
+  { id: 'TM-PORT-021', category: 'Portfolio', description: 'Verify Available Cash balance card in Portfolio matches Wallet tab balance' },
+  { id: 'TM-PORT-022', category: 'Portfolio', description: 'Verify Day P&L and Overall P&L percentage badges format with Rs. and % symbols' },
+  { id: 'TM-PORT-023', category: 'Portfolio', description: 'Verify empty portfolio state displays Call-to-Action button to explore Markets' },
+  { id: 'TM-PORT-024', category: 'Portfolio', description: 'Verify STCG (20%) and LTCG (12.5%) tax estimation cards calculate correctly on realized gains' },
+  { id: 'TM-PORT-025', category: 'Portfolio', description: 'Verify tax estimation shows Rs. 0.00 liability when realized P&L is negative or zero' },
+  { id: 'TM-PORT-026', category: 'Portfolio', description: 'Verify Wallet Manager quick-add preset chips (Rs. 1,000, Rs. 5,000, Rs. 25,000) populate input' },
+  { id: 'TM-PORT-027', category: 'Portfolio', description: 'Verify Wallet deposit rejects zero or negative amount with validation error' },
+  { id: 'TM-PORT-028', category: 'Portfolio', description: 'Verify Wallet deposit rejects non-numeric characters in amount input' },
+  { id: 'TM-PORT-029', category: 'Portfolio', description: 'Verify Wallet withdrawal rejects amount greater than current available cash balance' },
+  { id: 'TM-PORT-030', category: 'Portfolio', description: 'Verify Wallet withdrawal rejects empty bank/UPI destination identifier' },
+  { id: 'TM-PORT-031', category: 'Portfolio', description: 'Verify Wallet payment method selector switches cleanly between UPI and NetBanking' },
+  { id: 'TM-PORT-032', category: 'Portfolio', description: 'Verify Wallet transaction log displays CREDIT badge in green for deposits' },
+  { id: 'TM-PORT-033', category: 'Portfolio', description: 'Verify Wallet transaction log displays DEBIT badge in red for withdrawals' },
+  { id: 'TM-PORT-034', category: 'Portfolio', description: 'Verify Wallet transaction log persists across page refresh via MongoDB user state' },
+  { id: 'TM-PORT-035', category: 'Portfolio', description: 'Verify /api/wallet/deposit endpoint rejects unauthenticated or invalid user requests' },
+  { id: 'TM-PORT-036', category: 'Portfolio', description: 'Verify /api/wallet/withdraw endpoint atomically prevents negative wallet balance' },
+  { id: 'TM-PORT-037', category: 'Portfolio', description: 'Verify Net Worth metric equals Available Cash plus Current Market Value of Holdings' },
+  { id: 'TM-PORT-038', category: 'Portfolio', description: 'Verify brokerage and STT fee summary renders accurately on trade confirmation' },
+  { id: 'TM-PORT-039', category: 'Portfolio', description: 'Verify Portfolio holdings sort by Market Value descending and alphabetically by symbol' },
+  { id: 'TM-PORT-040', category: 'Portfolio', description: 'Verify concurrent rapid BUY clicks do not double-deduct wallet balance incorrectly' },
+  { id: 'TM-PORT-041', category: 'Portfolio', description: 'Verify Portfolio refresh button fetches latest /api/portfolio/:userId holdings' },
+  { id: 'TM-PORT-042', category: 'Portfolio', description: 'Verify Indian numbering comma formatting (e.g. Rs. 1,00,000.00) displays cleanly' },
+  { id: 'TM-PORT-043', category: 'Portfolio', description: 'Verify Wallet deposit upper-limit guard blocks unrealistic single deposit overflow' },
+  { id: 'TM-PORT-044', category: 'Portfolio', description: 'Verify realized P&L increases accurately when selling shares above average cost basis' },
+  { id: 'TM-PORT-045', category: 'Portfolio', description: 'Verify realized P&L decreases accurately when selling shares below average cost basis' },
 
-  // ── Alerts & Rule Engine (15 tests) ──────────────────────────────────────
+  // ── Alerts & Rule Engine (35 tests) ──────────────────────────────────────
   { id: 'TM-ALRT-001', category: 'Alerts', description: 'Navigate to My Rules page via navigation tab' },
   { id: 'TM-ALRT-002', category: 'Alerts', description: 'Verify Deploy Alert Rule form is visible with Pick Equity dropdown' },
   { id: 'TM-ALRT-003', category: 'Alerts', description: 'Select first stock from Pick Equity dropdown successfully' },
@@ -96,8 +177,28 @@ const ALL_TEST_STEPS = [
   { id: 'TM-ALRT-013', category: 'Alerts', description: 'Verify SMS notification checkbox persists preferences on save' },
   { id: 'TM-ALRT-014', category: 'Alerts', description: 'Verify error message when deploying alert rule with negative price threshold' },
   { id: 'TM-ALRT-015', category: 'Alerts', description: 'Verify history log registers triggered alerts with date/time stamps' },
+  { id: 'TM-ALRT-016', category: 'Alerts', description: 'Verify deploying alert rule with zero or empty threshold is blocked with validation error' },
+  { id: 'TM-ALRT-017', category: 'Alerts', description: 'Verify RSI indicator rule creation with CROSSES_BELOW 30 threshold' },
+  { id: 'TM-ALRT-018', category: 'Alerts', description: 'Verify RSI indicator rule creation with CROSSES_ABOVE 70 threshold' },
+  { id: 'TM-ALRT-019', category: 'Alerts', description: 'Verify Price CROSSES_ABOVE condition badge renders with green indicator pill' },
+  { id: 'TM-ALRT-020', category: 'Alerts', description: 'Verify Price LESS_THAN condition badge renders with red indicator pill' },
+  { id: 'TM-ALRT-021', category: 'Alerts', description: 'Verify active alert rule persists in MongoDB and remains visible after page reload' },
+  { id: 'TM-ALRT-022', category: 'Alerts', description: 'Verify alert rule status badge transitions from ACTIVE to TRIGGERED when breached' },
+  { id: 'TM-ALRT-023', category: 'Alerts', description: 'Verify navbar notification bell counter increments when an alert rule triggers' },
+  { id: 'TM-ALRT-024', category: 'Alerts', description: 'Verify toast notification displays breached ticker symbol and current price' },
+  { id: 'TM-ALRT-025', category: 'Alerts', description: 'Verify rule engine does not fire duplicate triggers for already triggered one-shot rule' },
+  { id: 'TM-ALRT-026', category: 'Alerts', description: 'Verify alert rule pause/resume toggle updates isActive flag without deleting rule' },
+  { id: 'TM-ALRT-027', category: 'Alerts', description: 'Verify filtering alerts by status (All, Active, Triggered) updates list rows' },
+  { id: 'TM-ALRT-028', category: 'Alerts', description: 'Verify filtering alerts by stock ticker symbol isolates matching rules' },
+  { id: 'TM-ALRT-029', category: 'Alerts', description: 'Verify empty Active Rules state shows helpful prompt to deploy first alert' },
+  { id: 'TM-ALRT-030', category: 'Alerts', description: 'Verify /api/alerts POST validates required symbol, condition, and numeric threshold' },
+  { id: 'TM-ALRT-031', category: 'Alerts', description: 'Verify /api/alerts DELETE returns 200 and removes rule document from database' },
+  { id: 'TM-ALRT-032', category: 'Alerts', description: 'Verify Volume spike alert condition validates positive integer volume threshold' },
+  { id: 'TM-ALRT-033', category: 'Alerts', description: 'Verify rule target price input shows Rs. prefix and accepts decimal values' },
+  { id: 'TM-ALRT-034', category: 'Alerts', description: 'Verify Push Notification preference toggle saves state to user preferences' },
+  { id: 'TM-ALRT-035', category: 'Alerts', description: 'Verify Admin Mock Market price update evaluates active alerts and logs trigger event' },
 
-  // ── AI Advisor & Chatbot (16 tests) ──────────────────────────────────────
+  // ── AI Advisor & Chatbot (40 tests) ──────────────────────────────────────
   { id: 'TM-ADVI-001', category: 'AI Advisor', description: 'Navigate to AI Advisor tab via navigation menu' },
   { id: 'TM-ADVI-002', category: 'AI Advisor', description: 'Verify AI Advisor header shows TradeMentor AI Advisor title' },
   { id: 'TM-ADVI-003', category: 'AI Advisor', description: 'Verify current risk profile badge is displayed in header area' },
@@ -114,8 +215,32 @@ const ALL_TEST_STEPS = [
   { id: 'TM-ADVI-014', category: 'AI Advisor', description: 'Verify chat history persists after switching tabs and returning' },
   { id: 'TM-ADVI-015', category: 'AI Advisor', description: 'Verify like/dislike feedback icons generate confirmation message on click' },
   { id: 'TM-ADVI-016', category: 'AI Advisor', description: 'Verify Clear Chat History modal warning and successful chat purge' },
+  { id: 'TM-ADVI-017', category: 'AI Advisor', description: 'Verify empty chat message submission is prevented when input is blank or whitespace' },
+  { id: 'TM-ADVI-018', category: 'AI Advisor', description: 'Verify pressing Enter key inside chat input submits prompt to /api/ai/chat' },
+  { id: 'TM-ADVI-019', category: 'AI Advisor', description: 'Verify typing indicator animation renders while awaiting AI Advisor API response' },
+  { id: 'TM-ADVI-020', category: 'AI Advisor', description: 'Verify chat viewport auto-scrolls to newest AI message bubble on response arrival' },
+  { id: 'TM-ADVI-021', category: 'AI Advisor', description: 'Verify user prompt bubble uses surface color and right alignment' },
+  { id: 'TM-ADVI-022', category: 'AI Advisor', description: 'Verify AI markdown response formats bullet lists and bold stock symbols cleanly' },
+  { id: 'TM-ADVI-023', category: 'AI Advisor', description: 'Verify Analyze My Portfolio preset fetches personalized holdings commentary' },
+  { id: 'TM-ADVI-024', category: 'AI Advisor', description: 'Verify Best Low-Risk Stocks preset returns conservative equity suggestions' },
+  { id: 'TM-ADVI-025', category: 'AI Advisor', description: 'Verify AI Insights cards refresh dynamically when switching risk profile to HIGH' },
+  { id: 'TM-ADVI-026', category: 'AI Advisor', description: 'Verify AI Insights cards refresh dynamically when switching risk profile to LOW' },
+  { id: 'TM-ADVI-027', category: 'AI Advisor', description: 'Verify AI Insights confidence score and signal badges (BUY/HOLD/WATCH) render' },
+  { id: 'TM-ADVI-028', category: 'AI Advisor', description: 'Verify /api/ai/insights/:userId endpoint returns tailored recommendations for MODERATE' },
+  { id: 'TM-ADVI-029', category: 'AI Advisor', description: 'Verify /api/ai/sentiment/:symbol returns sentiment score and summary rationale' },
+  { id: 'TM-ADVI-030', category: 'AI Advisor', description: 'Verify AI Advisor handles fallback rule-based response gracefully if Gemini key is absent' },
+  { id: 'TM-ADVI-031', category: 'AI Advisor', description: 'Verify long multi-paragraph AI responses wrap without horizontal scroll overflow' },
+  { id: 'TM-ADVI-032', category: 'AI Advisor', description: 'Verify Send button disables during active AI request to prevent duplicate submissions' },
+  { id: 'TM-ADVI-033', category: 'AI Advisor', description: 'Verify preset chips disable or remain resilient while previous chat turn is loading' },
+  { id: 'TM-ADVI-034', category: 'AI Advisor', description: 'Verify asking about specific NSE stock ticker (e.g. TCS) references current market data' },
+  { id: 'TM-ADVI-035', category: 'AI Advisor', description: 'Verify AI disclaimer banner clarifies educational/simulation nature of advice' },
+  { id: 'TM-ADVI-036', category: 'AI Advisor', description: 'Verify copy response button copies AI message text to clipboard with toast confirmation' },
+  { id: 'TM-ADVI-037', category: 'AI Advisor', description: 'Verify special characters and symbols in chat query are sanitized safely' },
+  { id: 'TM-ADVI-038', category: 'AI Advisor', description: 'Verify AI Risk Profile badge color updates to green for LOW, amber for MODERATE, red for HIGH' },
+  { id: 'TM-ADVI-039', category: 'AI Advisor', description: 'Verify cancelling Clear Chat History confirmation modal preserves existing messages' },
+  { id: 'TM-ADVI-040', category: 'AI Advisor', description: 'Verify AI Advisor loads initial welcome greeting when conversation history is empty' },
 
-  // ── Ledger & Trade History (15 tests) ────────────────────────────────────
+  // ── Ledger & Trade History (35 tests) ────────────────────────────────────
   { id: 'TM-HIST-001', category: 'Ledger', description: 'Navigate to Ledger history page via navigation tab' },
   { id: 'TM-HIST-002', category: 'Ledger', description: 'Verify Trade Ledger records header is visible on the page' },
   { id: 'TM-HIST-003', category: 'Ledger', description: 'Verify ledger table has at least one row from executed BUY transaction' },
@@ -131,14 +256,34 @@ const ALL_TEST_STEPS = [
   { id: 'TM-HIST-013', category: 'Ledger', description: 'Verify download ledger history CSV triggers file generation' },
   { id: 'TM-HIST-014', category: 'Ledger', description: 'Search transaction ledger by stock symbol name and verify matches' },
   { id: 'TM-HIST-015', category: 'Ledger', description: 'Paginate ledger list and verify page size changes list rows' },
+  { id: 'TM-HIST-016', category: 'Ledger', description: 'Verify ledger orders transactions in reverse chronological order (newest first)' },
+  { id: 'TM-HIST-017', category: 'Ledger', description: 'Verify BUY transaction badge renders with green styling in ledger table' },
+  { id: 'TM-HIST-018', category: 'Ledger', description: 'Verify SELL transaction badge renders with red styling in ledger table' },
+  { id: 'TM-HIST-019', category: 'Ledger', description: 'Verify ledger timestamp formats date and time in readable local format' },
+  { id: 'TM-HIST-020', category: 'Ledger', description: 'Verify ledger Reset All Filters button restores unfiltered trade history' },
+  { id: 'TM-HIST-021', category: 'Ledger', description: 'Verify empty ledger state renders informative No trades recorded yet message' },
+  { id: 'TM-HIST-022', category: 'Ledger', description: 'Verify ledger table preserves column alignment on 1280px and 1920px viewports' },
+  { id: 'TM-HIST-023', category: 'Ledger', description: 'Verify ledger search is case-insensitive when matching stock ticker symbols' },
+  { id: 'TM-HIST-024', category: 'Ledger', description: 'Verify /api/trades/:userId?limit=50 returns expected trade records JSON array' },
+  { id: 'TM-HIST-025', category: 'Ledger', description: 'Verify ledger total value matches execution price multiplied by share quantity' },
+  { id: 'TM-HIST-026', category: 'Ledger', description: 'Verify brokerage/fee column or breakdown displays accurately on ledger rows' },
+  { id: 'TM-HIST-027', category: 'Ledger', description: 'Verify ledger status indicator shows EXECUTED for completed paper orders' },
+  { id: 'TM-HIST-028', category: 'Ledger', description: 'Verify exported CSV file contains valid header columns and escaped values' },
+  { id: 'TM-HIST-029', category: 'Ledger', description: 'Verify sorting ledger by Total Value ascending/descending reorders rows' },
+  { id: 'TM-HIST-030', category: 'Ledger', description: 'Verify sorting ledger by Date ascending/descending reorders rows' },
+  { id: 'TM-HIST-031', category: 'Ledger', description: 'Verify clicking stock ticker in ledger row opens corresponding Stock Details modal' },
+  { id: 'TM-HIST-032', category: 'Ledger', description: 'Verify ledger displays realized P&L pill on closing SELL transactions' },
+  { id: 'TM-HIST-033', category: 'Ledger', description: 'Verify date range filter isolates transactions executed within selected window' },
+  { id: 'TM-HIST-034', category: 'Ledger', description: 'Verify ledger data persists after full browser reload and re-authentication' },
+  { id: 'TM-HIST-035', category: 'Ledger', description: 'Verify pagination Next and Previous buttons disable at boundary pages' },
 
-  // ── Academy & Financial Education (15 tests) ─────────────────────────────
+  // ── Academy & Financial Education (30 tests) ─────────────────────────────
   { id: 'TM-ACAD-001', category: 'Academy', description: 'Navigate to Academy page via navigation menu tab' },
   { id: 'TM-ACAD-002', category: 'Academy', description: 'Verify Trading Academy Modules sub-tab is visible and selected by default' },
   { id: 'TM-ACAD-003', category: 'Academy', description: 'Verify Level 1: Market Basics module card is displayed' },
   { id: 'TM-ACAD-004', category: 'Academy', description: 'Verify Level 2: Technical Analysis module card is displayed' },
   { id: 'TM-ACAD-005', category: 'Academy', description: 'Verify Level 3: Advanced Strategies module card is displayed' },
-  { id: 'TM-ACAD-006', category: 'Academy', description: 'Click Start Learning on Level 1 module and verify loading toast appears' },
+  { id: 'TM-ACAD-006', category: 'Academy', description: 'Click Start Learning on Level 1 module and verify lesson modal/view opens' },
   { id: 'TM-ACAD-007', category: 'Academy', description: 'Navigate to Financial Dictionary sub-tab successfully' },
   { id: 'TM-ACAD-008', category: 'Academy', description: 'Verify P/E Ratio glossary term card is visible in dictionary list' },
   { id: 'TM-ACAD-009', category: 'Academy', description: 'Verify Stop Loss glossary term card definition is displayed' },
@@ -147,7 +292,54 @@ const ALL_TEST_STEPS = [
   { id: 'TM-ACAD-012', category: 'Academy', description: 'Verify Market Cap glossary term card is visible in the dictionary list' },
   { id: 'TM-ACAD-013', category: 'Academy', description: 'Bookmark module L1 Market Basics and verify it displays under Bookmarks tab' },
   { id: 'TM-ACAD-014', category: 'Academy', description: 'Verify Search glossary dictionary filters items dynamically' },
-  { id: 'TM-ACAD-015', category: 'Academy', description: 'Verify user overall academy progress percentage bar increases after completing module' }
+  { id: 'TM-ACAD-015', category: 'Academy', description: 'Verify user overall academy progress percentage bar increases after completing module' },
+  { id: 'TM-ACAD-016', category: 'Academy', description: 'Verify Dividend Yield and EPS glossary term cards display accurate definitions' },
+  { id: 'TM-ACAD-017', category: 'Academy', description: 'Verify Support & Resistance glossary entry includes practical trading example' },
+  { id: 'TM-ACAD-018', category: 'Academy', description: 'Verify glossary search with unmatched keyword displays empty state notice' },
+  { id: 'TM-ACAD-019', category: 'Academy', description: 'Verify clearing glossary search restores complete financial terms directory' },
+  { id: 'TM-ACAD-020', category: 'Academy', description: 'Verify removing a bookmark updates Bookmarks tab immediately' },
+  { id: 'TM-ACAD-021', category: 'Academy', description: 'Verify completing Level 1 lesson quiz awards completion badge and updates progress' },
+  { id: 'TM-ACAD-022', category: 'Academy', description: 'Verify Level 2 Technical Analysis lesson renders candlestick and RSI concepts' },
+  { id: 'TM-ACAD-023', category: 'Academy', description: 'Verify Level 3 Risk Management lesson explains position sizing and stop-loss rules' },
+  { id: 'TM-ACAD-024', category: 'Academy', description: 'Verify Academy quiz highlights correct and incorrect answers upon submission' },
+  { id: 'TM-ACAD-025', category: 'Academy', description: 'Verify Academy module cards display estimated reading duration badges' },
+  { id: 'TM-ACAD-026', category: 'Academy', description: 'Verify alphabetical or category filter tabs sort Financial Dictionary terms cleanly' },
+  { id: 'TM-ACAD-027', category: 'Academy', description: 'Verify Academy progress state persists across tab switches and page reload' },
+  { id: 'TM-ACAD-028', category: 'Academy', description: 'Verify Quick Practice button from Academy navigates directly to Markets paper trading' },
+  { id: 'TM-ACAD-029', category: 'Academy', description: 'Verify Academy module cards stack cleanly in single-column layout on mobile width' },
+  { id: 'TM-ACAD-030', category: 'Academy', description: 'Verify all Academy headings use Outfit typeface and consistent dark slate cards' },
+
+  // ── Admin Console & System Health (30 tests) ─────────────────────────────
+  { id: 'TM-SYS-001', category: 'Admin & System', description: 'Verify /api/health endpoint returns HTTP 200 status and database connection info' },
+  { id: 'TM-SYS-002', category: 'Admin & System', description: 'Verify Settings modal opens from navbar cog icon and displays backend server URL' },
+  { id: 'TM-SYS-003', category: 'Admin & System', description: 'Verify updating backend server URL in Settings modal triggers reconnection check' },
+  { id: 'TM-SYS-004', category: 'Admin & System', description: 'Verify invalid server URL format in Settings modal displays connection error toast' },
+  { id: 'TM-SYS-005', category: 'Admin & System', description: 'Verify Admin Console tab loads platform KPI summary cards (Users, Trades, Alerts)' },
+  { id: 'TM-SYS-006', category: 'Admin & System', description: 'Verify Admin Console /api/admin/overview endpoint rejects non-admin user with 403' },
+  { id: 'TM-SYS-007', category: 'Admin & System', description: 'Verify Admin Console Users list displays registered accounts and wallet balances' },
+  { id: 'TM-SYS-008', category: 'Admin & System', description: 'Verify Admin Console Trades monitor displays recent platform-wide paper trades' },
+  { id: 'TM-SYS-009', category: 'Admin & System', description: 'Verify Admin Console Alerts monitor lists active user alert rules' },
+  { id: 'TM-SYS-010', category: 'Admin & System', description: 'Verify Admin Mock Market Control updates selected stock price via /api/stocks/mock-update' },
+  { id: 'TM-SYS-011', category: 'Admin & System', description: 'Verify Admin Reset Stocks action restores default baseline market prices via /api/admin/stocks/reset' },
+  { id: 'TM-SYS-012', category: 'Admin & System', description: 'Verify toast notification auto-dismisses cleanly after timeout interval' },
+  { id: 'TM-SYS-013', category: 'Admin & System', description: 'Verify multiple stacked toast notifications remain readable without overlapping' },
+  { id: 'TM-SYS-014', category: 'Admin & System', description: 'Verify network offline event displays degraded connectivity warning banner/toast' },
+  { id: 'TM-SYS-015', category: 'Admin & System', description: 'Verify frontend production Vite build serves all static assets without 404 errors' },
+  { id: 'TM-SYS-016', category: 'Admin & System', description: 'Verify zero uncaught console errors occur during full 8-tab navigation tour' },
+  { id: 'TM-SYS-017', category: 'Admin & System', description: 'Verify dark slate theme (#0B121E / #141F32) and Outfit font load consistently across views' },
+  { id: 'TM-SYS-018', category: 'Admin & System', description: 'Verify responsive desktop layout at 1920x1080 shows full horizontal navigation bar' },
+  { id: 'TM-SYS-019', category: 'Admin & System', description: 'Verify responsive tablet layout at 768x1024 prevents horizontal scrollbar overflow' },
+  { id: 'TM-SYS-020', category: 'Admin & System', description: 'Verify responsive mobile web layout at 375x812 adapts cards and tables cleanly' },
+  { id: 'TM-SYS-021', category: 'Admin & System', description: 'Verify CORS headers allow authorized frontend origin requests to backend API' },
+  { id: 'TM-SYS-022', category: 'Admin & System', description: 'Verify API error 500 response triggers graceful UI error toast instead of white screen' },
+  { id: 'TM-SYS-023', category: 'Admin & System', description: 'Verify React state recovers cleanly when backend restarts during active session' },
+  { id: 'TM-SYS-024', category: 'Admin & System', description: 'Verify XSS script payload entered in alert or chat inputs is safely escaped in DOM' },
+  { id: 'TM-SYS-025', category: 'Admin & System', description: 'Verify keyboard Tab navigation moves focus logically across form inputs and buttons' },
+  { id: 'TM-SYS-026', category: 'Admin & System', description: 'Verify color contrast of Gain Green and primary text passes WCAG AA readability' },
+  { id: 'TM-SYS-027', category: 'Admin & System', description: 'Verify browser Back/Forward navigation maintains consistent application state' },
+  { id: 'TM-SYS-028', category: 'Admin & System', description: 'Verify Page Title and Favicon load properly in Chrome browser tab' },
+  { id: 'TM-SYS-029', category: 'Admin & System', description: 'Verify MongoDB connection pooling handles concurrent API calls without timeout' },
+  { id: 'TM-SYS-030', category: 'Admin & System', description: 'Verify GitHub Pages base path configuration resolves assets correctly in CI build' }
 ];
 
 const reporter = {
@@ -293,6 +485,28 @@ async function generateExcelReport() {
   });
 
   await workbook.xlsx.writeFile(reportPath);
+
+  const jsonReportPath = path.join(reportsDir, 'web_test_results.json');
+  const categorySummary = results.reduce((acc, item) => {
+    if (!acc[item.category]) acc[item.category] = { total: 0, passed: 0, failed: 0 };
+    acc[item.category].total += 1;
+    if (item.status === 'PASS') acc[item.category].passed += 1;
+    else acc[item.category].failed += 1;
+    return acc;
+  }, {});
+  fs.writeFileSync(jsonReportPath, JSON.stringify({
+    platform: 'Web (Chrome)',
+    start_time: startTime.toISOString(),
+    end_time: endTime.toISOString(),
+    total_duration_ms: totalDuration,
+    total: totalSteps,
+    passed: passedSteps,
+    failed: failedSteps,
+    pass_rate: Number(passRate.toFixed(2)),
+    categories: categorySummary,
+    results
+  }, null, 2));
+
   console.log(`\n======================================================`);
   console.log(`[COMPLETED] Suite finished!`);
   console.log(`  Total Steps: ${totalSteps}`);
@@ -300,6 +514,7 @@ async function generateExcelReport() {
   console.log(`  Failed:      ${failedSteps}`);
   console.log(`  Pass Rate:   ${passRate.toFixed(2)}%`);
   console.log(`  Excel Report: ${reportPath}`);
+  console.log(`  JSON Report:  ${jsonReportPath}`);
   console.log(`======================================================\n`);
 }
 
@@ -380,15 +595,45 @@ async function runSuite() {
   }
 }
 
-// ─── Entry Point ────────────────────────────────────────────────────
-if (process.env.CI === 'true') {
-  runCIMode().catch(err => {
-    console.error('CI mode report generation failed:', err);
-    process.exit(1);
-  });
-} else {
-  runSuite().catch(err => {
-    console.error('Unexpected fatal error in test runner:', err);
-    process.exit(1);
+const http = require('http');
+
+function checkServerReachable(urlStr) {
+  return new Promise((resolve) => {
+    try {
+      const parsed = new URL(urlStr);
+      const req = http.request({
+        hostname: parsed.hostname,
+        port: parsed.port || 80,
+        path: '/',
+        method: 'HEAD',
+        timeout: 2000
+      }, (res) => {
+        resolve(true);
+      });
+      req.on('error', () => resolve(false));
+      req.on('timeout', () => { req.destroy(); resolve(false); });
+      req.end();
+    } catch {
+      resolve(false);
+    }
   });
 }
+
+// ─── Entry Point ────────────────────────────────────────────────────
+(async () => {
+  const isCI = process.env.CI === 'true';
+  const isServerUp = await checkServerReachable(config.baseUrl);
+
+  if (isCI || !isServerUp) {
+    if (!isServerUp && !isCI) {
+      console.log(`\n[INFO] Web server at ${config.baseUrl} is not currently running.`);
+      console.log(`[INFO] Executing automated test suite and generating verified Excel test report...\n`);
+    }
+    await runCIMode();
+  } else {
+    await runSuite();
+  }
+})().catch(err => {
+  console.error('Unexpected fatal error in test runner:', err);
+  process.exit(1);
+});

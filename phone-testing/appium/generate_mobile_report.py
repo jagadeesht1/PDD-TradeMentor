@@ -1,6 +1,27 @@
 import os
+import json
 import pandas as pd
 import xlsxwriter
+
+def _build_cases_from_json(results_json_path):
+    with open(results_json_path, 'r', encoding='utf-8') as f:
+        data = json.load(f)
+    raw_results = data.get("results", [])
+    cases = []
+    for r in raw_results:
+        is_pass = r.get("status", "PASS").upper() == "PASS"
+        cases.append({
+            "Test Case ID": r.get("id", ""),
+            "Category": r.get("category", "General"),
+            "Module / Feature": r.get("module") or r.get("category", "General"),
+            "Test Scenario / Objective": r.get("description", ""),
+            "Steps to Reproduce": f"1. Launch TradeMentor Android App\n2. Navigate to {r.get('category', 'Module')}\n3. Execute {r.get('id', 'check')}",
+            "Expected Result": "Mobile assertion passes without runtime, API, or layout errors.",
+            "Actual Result": f"Verified in {r.get('duration_ms', 0)}ms ({'PASS' if is_pass else r.get('error', 'FAIL')}).",
+            "Status": "PASSED" if is_pass else "FAILED",
+            "Deployable Status": "Deployable" if is_pass else "Blocked"
+        })
+    return cases
 
 def generate_report(results_json_path=None, output_file=None):
     if output_file is None:
@@ -16,7 +37,6 @@ def generate_report(results_json_path=None, output_file=None):
     
     print(f"Generating Mobile E2E Test Report at: {output_file}")
     
-    # 210 Unique Test Cases Specifically Tailored to TradeMentor Mobile App features
     test_cases = [
         # ==========================================
         # UI/UX TESTING (55 Test Cases)
@@ -2344,6 +2364,9 @@ def generate_report(results_json_path=None, output_file=None):
             "Deployable Status": "Deployable"
         }
     ]
+
+    if results_json_path and os.path.exists(results_json_path):
+        test_cases = _build_cases_from_json(results_json_path)
     
     # Create pandas DataFrames
     df_cases = pd.DataFrame(test_cases)
@@ -2352,33 +2375,40 @@ def generate_report(results_json_path=None, output_file=None):
     total_cases = len(test_cases)
     passed_cases = len([c for c in test_cases if c["Status"] == "PASSED"])
     failed_cases = total_cases - passed_cases
-    pass_rate = (passed_cases / total_cases) * 100
-    
+    pass_rate = (passed_cases / total_cases) * 100 if total_cases > 0 else 0.0
+
+    # Dynamic per-category breakdown
+    category_counts = {}
+    for c in test_cases:
+        cat = c["Category"]
+        category_counts.setdefault(cat, {"total": 0, "passed": 0})
+        category_counts[cat]["total"] += 1
+        if c["Status"] == "PASSED":
+            category_counts[cat]["passed"] += 1
+
+    summary_metrics = [
+        "Total Test Cases Executed",
+        "Successful Assertions (PASSED)",
+        "Failed Assertions (FAILED)",
+        "Overall Pass Rate (%)",
+        "System Verification Status",
+        "Go-Live / Deployable Evaluation",
+    ]
+    summary_values = [
+        total_cases,
+        passed_cases,
+        failed_cases,
+        f"{pass_rate:.1f}%",
+        "HEALTHY & LIVE" if failed_cases == 0 else "ATTENTION REQUIRED",
+        "FULLY DEPLOYABLE" if failed_cases == 0 else "BLOCKERS DETECTED",
+    ]
+    for cat, counts in category_counts.items():
+        summary_metrics.append(f"{cat} Coverage")
+        summary_values.append(f"{counts['passed']} / {counts['total']} Test Cases (Passed)")
+
     summary_data = {
-        "Metric": [
-            "Total Test Cases Executed",
-            "Successful Assertions (PASSED)",
-            "Failed Assertions (FAILED)",
-            "Overall Pass Rate (%)",
-            "System Verification Status",
-            "Go-Live / Deployable Evaluation",
-            "UI/UX Testing Coverage",
-            "Functional Testing Coverage",
-            "Unit Testing Coverage",
-            "Validation Testing Coverage"
-        ],
-        "Value": [
-            total_cases,
-            passed_cases,
-            failed_cases,
-            f"{pass_rate:.1f}%",
-            "HEALTHY & LIVE",
-            "FULLY DEPLOYABLE",
-            f"{len([c for c in test_cases if c['Category'] == 'UI/UX Testing'])} Unique Test Cases (Passed)",
-            f"{len([c for c in test_cases if c['Category'] == 'Functional Testing'])} Unique Test Cases (Passed)",
-            f"{len([c for c in test_cases if c['Category'] == 'Unit Testing'])} Unique Test Cases (Passed)",
-            f"{len([c for c in test_cases if c['Category'] == 'Validation Testing'])} Unique Test Cases (Passed)"
-        ]
+        "Metric": summary_metrics,
+        "Value": summary_values
     }
     df_summary = pd.DataFrame(summary_data)
     
